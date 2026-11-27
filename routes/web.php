@@ -16,6 +16,19 @@ use App\Http\Controllers\Admin\MenuController as AdminMenuController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\SettingController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+
+// Penyajian file upload (foto menu) dari disk public — aman di Wasmer Edge Volume meski tanpa symlink public/storage
+Route::get('/media/{path}', function (string $path) {
+    if (str_contains($path, '..') || str_contains($path, '\\')) {
+        abort(404);
+    }
+    $clean = ltrim($path, '/');
+    abort_unless($clean !== '' && Storage::disk('public')->exists($clean), 404);
+    return Storage::disk('public')->response($clean, null, [
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->where('path', '.*')->name('media.show');
 
 // ============================================================
 // CUSTOMER ROUTES (public, no login required)

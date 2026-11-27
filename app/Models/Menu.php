@@ -64,7 +64,10 @@ class Menu extends Model
     public function getImageUrlAttribute(): string
     {
         if ($this->image) {
-            return asset('storage/' . $this->image);
+            if (file_exists(public_path('storage/' . $this->image))) {
+                return asset('storage/' . $this->image);
+            }
+            return route('media.show', ['path' => $this->image]);
         }
         return asset('images/menu-placeholder.png');
     }

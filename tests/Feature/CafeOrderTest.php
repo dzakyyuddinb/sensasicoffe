@@ -602,4 +602,14 @@ class CafeOrderTest extends TestCase
         ])->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($this->kasir);
     }
+
+    public function test_storage_fallback_serves_public_files_and_blocks_traversal(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('menus/sample.txt', 'hello');
+
+        $this->get('/media/menus/sample.txt')->assertOk();
+        $this->get('/media/../.env')->assertStatus(404);
+        $this->get('/media/menus/missing.jpg')->assertStatus(404);
+    }
 }

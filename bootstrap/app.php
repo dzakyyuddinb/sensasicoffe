@@ -11,6 +11,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Percayai reverse proxy HTTPS (Wasmer Edge / Cloudflare / Nginx)
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'staff' => \App\Http\Middleware\AdminMiddleware::class,
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
