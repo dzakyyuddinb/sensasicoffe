@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Http\Controllers\Customer;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Midtrans\Config;
+use Midtrans\Snap;
+use Midtrans\Notification;
+use Midtrans\Transaction;
+
+class PaymentController extends Controller
+{
+    /** Pakai akun Midtrans (penerima/QRIS) sesuai jenis pesanan: food / drink */
+    private function useAccount(string $type): array
+    {
+        $acc = config('midtrans.accounts.' . $type) ?? [];
+        Config::$serverKey = $acc['server_key'] ?? config('midtrans.server_key');
+        Config::$isProduction = config('midtrans.is_production');
+        Config::$isSanitized = config('midtrans.is_sanitized');
+        Config::$is3ds = config('midtrans.is_3ds');
+        return $acc;
+    }
+
+    /**
+     * Sinkronkan status transaksi langsung ke API Midtrans.
+     * Berguna saat webhook belum masuk (mis. testing lokal tanpa ngrok atau delay webhook).
+     */
+    public function syncOrderStatus(Order $order): void
+    {
+        if ($order->payment_method === 'cash' || $order->isPaid() || !$order->midtrans_snap_token) {
+            return;
+        }
+
+        $account = $this->useAccount($order->order_type ?? 'food');
+        if (empty($account['server_key'])) {
+            return;
+        }
+
+        try {
+            $status = Transaction::status($order->order_code);
+            $txStatus = $status->transaction_status ?? null;
+            $fraudStatus = $status->fraud_status ?? 'accept';
+            $txId = $status->transaction_id ?? '';
+
+            if (($txStatus === 'capture' && $fraudStatus === 'accept') || $txStatus === 'settlement') {
+                $order->markPaidOnline($txId, (array) $status);
+            } elseif (in_array($txStatus, ['cancel', 'deny', 'expire'], true)) {
+                $order->update([
+                    'payment_status'    => 'failed',
+                    'status'            => 'cancelled',
+                    'midtrans_response' => (array) $status,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // 404 wajar jika pelanggan belum memilih kanal bayar di Snap
+            Log::debug('Midtrans status check skipped for ' . $order->order_code . ': ' . $e->getMessage());
+        }
+    }
+
+    public function page(string $orderCode)
+    {
+        Order::expireUnpaid();
+
+        $order = Order::where('order_code', $orderCode)
+            ->with('items')
+            ->firstOrFail();
+
+        // Cek langsung ke Midtrans jika token sudah ada (mengantisipasi redirect balik sebelum webhook masuk)
+        $this->syncOrderStatus($order);
+        $order->refresh();
+
+        if ($order->payment_status === 'paid') {
+            return redirect()->route('customer.order.success', $orderCode);
+        }
+
+        // Tunai dibayar langsung ke kasir, tidak lewat Midtrans
+        if ($order->payment_method === 'cash') {
+            return redirect()->route('customer.order.success', $orderCode);
+        }
+
+        if ($order->status === 'cancelled' || $order->payment_status === 'failed') {
+            return redirect()->route('customer.orders.show', $orderCode)
+                ->with('error', 'Waktu pembayaran habis dan pesanan dibatalkan. Silakan pesan kembali.');
+        }
+
+        $account = $this->useAccount($order->order_type ?? 'food');
+        $snapToken = $order->midtrans_snap_token;
+
+        if (!$snapToken) {
+            try {
+                $remainingMinutes = max(1, (int) ceil(now()->diffInSeconds($order->paymentDeadline(), false) / 60));
+
+                $params = [
+                    'transaction_details' => [
+                        'order_id' => $order->order_code,
+                        'gross_amount' => (int) $order->total_amount,
+                    ],
+                    'customer_details' => array_filter([
+                        'first_name' => $order->customer_name,
+                        'phone'      => $order->customer_phone,
+                    ]),
+                    'item_details' => $order->items->map(fn($item) => [
+                        'id'       => $item->menu_id,
+                        'price'    => (int) $item->price,
+                        'quantity' => $item->quantity,
+                        'name'     => substr($item->menu_name, 0, 50),
+                    ])->toArray(),
+                    'enabled_payments' => $order->payment_method === 'qris'
+                        ? ['gopay', 'qris']
+                        : ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'mandiri_bill'],
+                    'expiry' => [
+                        'start_time' => now()->format('Y-m-d H:i:s O'),
+                        'unit'       => 'minute',
+                        'duration'   => $remainingMinutes,
+                    ],
+                ];
+
+                // Tambahkan PPN hanya bila ditagihkan
+                if ($order->tax > 0) {
+                    $params['item_details'][] = [
+                        'id'       => 'TAX',
+                        'price'    => (int) $order->tax,
+                        'quantity' => 1,
+                        'name'     => 'PPN ' . rtrim(rtrim(number_format($order->tax_rate, 2, '.', ''), '0'), '.') . '%',
+                    ];
+                }
+
+                $snapToken = Snap::getSnapToken($params);
+                $order->update(['midtrans_snap_token' => $snapToken]);
+            } catch (\Exception $e) {
+                Log::error('Midtrans token generation failed: ' . $e->getMessage());
+                return back()->with('error', 'Gagal memuat halaman pembayaran. Coba lagi.');
+            }
+        }
+
+        return view('customer.payment', [
+            'order'     => $order,
+            'snapToken' => $snapToken,
+            'clientKey' => $account['client_key'] ?? config('midtrans.client_key'),
+        ]);
+    }
+
+    /**
+     * Midtrans Webhook/Notification callback
+     */
+    public function notification(Request $request)
+    {
+        try {
+            $orderCode = $request->input('order_id');
+            $orderForKey = Order::where('order_code', $orderCode)->first();
+            if (!$orderForKey) {
+                return response()->json(['message' => 'Order not found'], 404);
+            }
+            $account = $this->useAccount($orderForKey->order_type ?? 'food');
+            $notification = new Notification();
+
+            $transactionStatus = $notification->transaction_status;
+            $orderId = $notification->order_id;
+            $fraudStatus = $notification->fraud_status ?? 'accept';
+            $transactionId = $notification->transaction_id;
+
+            // Validate signature
+            $signatureKey = hash('sha512',
+                $orderId . $notification->status_code . $notification->gross_amount . ($account['server_key'] ?? '')
+            );
+
+            if ($signatureKey !== $notification->signature_key) {
+                Log::warning('Midtrans invalid signature for order: ' . $orderId);
+                return response()->json(['message' => 'Invalid signature'], 403);
+            }
+
+            $order = Order::where('order_code', $orderId)->first();
+            if (!$order) {
+                return response()->json(['message' => 'Order not found'], 404);
+            }
+
+            // Pesanan yang sudah lunas tidak diturunkan statusnya
+            if ($order->isPaid()) {
+                return response()->json(['message' => 'Already paid']);
+            }
+
+            $payload = (array) $notification;
+
+            if (($transactionStatus === 'capture' && $fraudStatus === 'accept') || $transactionStatus === 'settlement') {
+                // Lunas -> pesanan masuk ke kasir
+                $order->markPaidOnline($transactionId, $payload);
+            } elseif (in_array($transactionStatus, ['cancel', 'deny', 'expire'])) {
+                $order->update([
+                    'payment_status'    => 'failed',
+                    'status'            => 'cancelled',
+                    'midtrans_response' => $payload,
+                ]);
+            } elseif ($transactionStatus === 'pending') {
+                $order->update([
+                    'payment_status'    => 'pending',
+                    'midtrans_response' => $payload,
+                ]);
+            }
+
+            return response()->json(['message' => 'Notification processed']);
+
+        } catch (\Exception $e) {
+            Log::error('Midtrans notification error: ' . $e->getMessage());
+            return response()->json(['message' => 'Error processing notification'], 500);
+        }
+    }
+
+    /**
+     * Check payment status via AJAX polling
+     */
+    public function checkStatus(Request $request, string $orderCode)
+    {
+        Order::expireUnpaid();
+
+        $order = Order::where('order_code', $orderCode)->firstOrFail();
+
+        if ($request->boolean('sync')) {
+            $this->syncOrderStatus($order);
+            $order->refresh();
+        }
+
+        return response()->json([
+            'payment_status' => $order->payment_status,
+            'order_status'   => $order->status,
+            'is_paid'        => $order->isPaid(),
+            'is_expired'     => $order->status === 'cancelled',
+            'redirect_url'   => $order->isPaid()
+                ? route('customer.order.success', $orderCode)
+                : ($order->status === 'cancelled' ? route('customer.orders.show', $orderCode) : null),
+        ]);
+    }
+}

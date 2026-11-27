@@ -1,0 +1,25 @@
+<?php
+
+$defaultServer = env('MIDTRANS_SERVER_KEY', '');
+$defaultClient = env('MIDTRANS_CLIENT_KEY', '');
+
+return [
+    'server_key' => $defaultServer,
+    'client_key' => $defaultClient,
+    'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+    'is_sanitized' => env('MIDTRANS_IS_SANITIZED', true),
+    'is_3ds' => env('MIDTRANS_IS_3DS', true),
+
+    // Akun Midtrans (penerima/QRIS) terpisah untuk makanan dan minuman.
+    // Jika key khusus tidak diisi, memakai key default di atas.
+    'accounts' => [
+        'food' => [
+            'server_key' => env('MIDTRANS_FOOD_SERVER_KEY', $defaultServer),
+            'client_key' => env('MIDTRANS_FOOD_CLIENT_KEY', $defaultClient),
+        ],
+        'drink' => [
+            'server_key' => env('MIDTRANS_DRINK_SERVER_KEY', $defaultServer),
+            'client_key' => env('MIDTRANS_DRINK_CLIENT_KEY', $defaultClient),
+        ],
+    ],
+];

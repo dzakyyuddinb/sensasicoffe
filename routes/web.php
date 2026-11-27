@@ -1,0 +1,123 @@
+<?php
+
+use App\Http\Controllers\Customer\MenuController;
+use App\Http\Controllers\Customer\CartController;
+use App\Http\Controllers\Customer\CheckoutController;
+use App\Http\Controllers\Customer\PaymentController;
+use App\Http\Controllers\Customer\TableController;
+use App\Http\Controllers\Customer\ReceiptController;
+use App\Http\Controllers\Customer\OrderController as CustomerOrderController;
+use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\CashierController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\MenuController as AdminMenuController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\SettingController;
+use Illuminate\Support\Facades\Route;
+
+// ============================================================
+// CUSTOMER ROUTES (public, no login required)
+// ============================================================
+Route::get('/', [MenuController::class, 'dashboard'])->name('customer.dashboard');
+Route::get('/menu/{type}', [MenuController::class, 'index'])->name('customer.menu')->where('type', 'food|drink');
+
+// QR Meja: scan di meja -> nomor meja terisi otomatis
+Route::get('/meja/reset', [TableController::class, 'reset'])->name('customer.table.reset');
+Route::get('/meja/{number}', [TableController::class, 'scan'])->name('customer.table.scan');
+
+// Struk digital (token acak, hanya setelah lunas)
+Route::get('/struk/{token}', [ReceiptController::class, 'show'])->name('customer.receipt');
+
+// Cart
+Route::prefix('cart')->name('customer.cart.')->group(function () {
+    Route::get('/', [CartController::class, 'index'])->name('index');
+    Route::post('/add', [CartController::class, 'add'])->name('add');
+    Route::patch('/update', [CartController::class, 'update'])->name('update');
+    Route::delete('/remove', [CartController::class, 'remove'])->name('remove');
+    Route::delete('/clear', [CartController::class, 'clear'])->name('clear');
+    Route::get('/count', [CartController::class, 'count'])->name('count');
+});
+
+// Checkout & Orders
+Route::get('/checkout', [CheckoutController::class, 'index'])->name('customer.checkout');
+Route::post('/checkout', [CheckoutController::class, 'store'])->name('customer.checkout.store');
+Route::get('/order/success/{orderCode}', [CheckoutController::class, 'orderSuccess'])->name('customer.order.success');
+
+// Customer Order Status & Tracking
+Route::get('/orders', [CustomerOrderController::class, 'index'])->name('customer.orders.index');
+Route::get('/orders/{orderCode}', [CustomerOrderController::class, 'show'])->name('customer.orders.show');
+Route::get('/api/orders/{orderCode}/status', [CustomerOrderController::class, 'statusApi'])->name('customer.orders.status-api');
+
+// Payment (Midtrans)
+Route::get('/payment/{orderCode}', [PaymentController::class, 'page'])->name('customer.payment.page');
+Route::get('/payment/{orderCode}/status', [PaymentController::class, 'checkStatus'])->name('customer.payment.status');
+
+// Midtrans Webhook (skip CSRF)
+Route::post('/midtrans/notification', [PaymentController::class, 'notification'])
+    ->name('midtrans.notification')
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+
+// ============================================================
+// PANEL ADMIN & KASIR
+// ============================================================
+Route::prefix('admin')->name('admin.')->group(function () {
+
+    // Auth publik (Login bersama + Daftar khusus Kasir)
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.post')
+        ->middleware('throttle:5,1');
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->name('register.post')
+        ->middleware('throttle:5,1');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    // Area bersama untuk Admin & Kasir (dashboard otomatis sesuai role + ganti password sendiri)
+    Route::middleware('staff')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/account', [AccountController::class, 'edit'])->name('account');
+        Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.password');
+
+        // ====================================================
+        // KHUSUS KASIR: Proses pesanan & terima pembayaran
+        // ====================================================
+        Route::middleware('role:kasir')->group(function () {
+            Route::get('/poll-orders', [DashboardController::class, 'pollOrders'])->name('poll.orders');
+
+            Route::prefix('orders')->name('orders.')->group(function () {
+                Route::get('/', [OrderController::class, 'index'])->name('index');
+                Route::get('/{order}', [OrderController::class, 'show'])->name('show');
+                Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])->name('update-status');
+                Route::patch('/{order}/cash-paid', [OrderController::class, 'markCashPaid'])->name('cash-paid');
+            });
+        });
+
+        // ====================================================
+        // KHUSUS ADMIN: Menu, Kategori, Akun Kasir, PPN, QR Meja
+        // ====================================================
+        Route::middleware('role:admin')->group(function () {
+            // Kelola Menu (CRUD + ketersediaan)
+            Route::resource('menus', AdminMenuController::class);
+            Route::patch('/menus/{menu}/toggle', [AdminMenuController::class, 'toggleAvailability'])->name('menus.toggle');
+
+            // Kelola Kategori
+            Route::resource('categories', CategoryController::class)->except(['show']);
+
+            // Approval & Kelola Akun Kasir
+            Route::prefix('cashiers')->name('cashiers.')->group(function () {
+                Route::get('/', [CashierController::class, 'index'])->name('index');
+                Route::patch('/{user}/approve', [CashierController::class, 'approve'])->name('approve');
+                Route::patch('/{user}/reject', [CashierController::class, 'reject'])->name('reject');
+                Route::patch('/{user}/toggle', [CashierController::class, 'toggle'])->name('toggle');
+                Route::delete('/{user}', [CashierController::class, 'destroy'])->name('destroy');
+            });
+
+            // Pengaturan PPN & QR Meja
+            Route::get('/settings', [SettingController::class, 'index'])->name('settings');
+            Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+            Route::get('/tables', [SettingController::class, 'tables'])->name('tables');
+            Route::put('/tables', [SettingController::class, 'updateTables'])->name('tables.update');
+        });
+    });
+});

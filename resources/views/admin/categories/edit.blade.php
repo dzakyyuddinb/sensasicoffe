@@ -1,0 +1,5 @@
+@extends('layouts.admin')
+@section('title', 'Edit Kategori')
+@section('page-title', 'Edit Kategori')
+@section('page-subtitle', $category->name)
+@include('admin.categories.create')
