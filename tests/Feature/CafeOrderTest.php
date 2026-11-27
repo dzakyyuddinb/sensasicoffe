@@ -302,6 +302,11 @@ class CafeOrderTest extends TestCase
         $this->assertSame('cancelled', $expiredOrder->status);
         $this->assertSame('failed', $expiredOrder->payment_status);
         $this->assertSame(20, $this->drinkMenu->fresh()->stock);
+
+        // Viewing a cancelled/expired order tracking page must return 200 (not 500)
+        $this->get(route('customer.orders.show', $expiredOrder->order_code))
+            ->assertOk()
+            ->assertSee('Pesanan Telah Dibatalkan');
     }
 
     public function test_qr_table_scan_autofills_and_locks_table_number(): void

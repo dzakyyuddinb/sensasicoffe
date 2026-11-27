@@ -300,6 +300,17 @@
         </div>
     </div>
 
+    @php
+        $step = match($order->status) {
+            'pending'   => 1,
+            'confirmed', 'preparing' => 2,
+            'served'    => 3,
+            'completed' => 4,
+            'cancelled' => -1,
+            default     => 1,
+        };
+    @endphp
+
     @if($order->isCancelled())
         <div class="cancelled-box">
             <div style="font-size:1.8rem;margin-bottom:4px"><i class="fas fa-times-circle"></i></div>
@@ -320,16 +331,6 @@
                     {{ $order->updated_at->diffForHumans() }}
                 </span>
             </div>
-
-            @php
-                $step = match($order->status) {
-                    'pending'   => 1,
-                    'confirmed', 'preparing' => 2,
-                    'served'    => 3,
-                    'completed' => 4,
-                    default     => 1,
-                };
-            @endphp
 
             <div class="timeline-flow" id="timeline-flow-container">
                 <!-- Step 1: Diterima -->

@@ -13,7 +13,6 @@ env:
   SESSION_DRIVER: "database"
   CACHE_STORE: "database"
   QUEUE_CONNECTION: "sync"
-  MIDTRANS_IS_PRODUCTION: "false"
   MIDTRANS_IS_SANITIZED: "true"
   MIDTRANS_IS_3DS: "true"
 

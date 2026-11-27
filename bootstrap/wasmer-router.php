@@ -32,6 +32,9 @@ foreach ($storageDirs as $dir) {
     }
 }
 
+$_SERVER['SCRIPT_FILENAME'] = $publicPath . '/index.php';
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+
 // 3. Jalankan migrasi & seed awal otomatis sekali per versi migrasi di Wasmer Edge
 $migFiles = glob($basePath . '/database/migrations/*.php') ?: [];
 sort($migFiles);
@@ -39,6 +42,7 @@ $migHash = md5(implode('|', array_map('basename', $migFiles)));
 $flagFile = $basePath . '/storage/.migrated_' . $migHash;
 
 if (!is_file($flagFile) && (getenv('DB_HOST') || getenv('DB_DATABASE') || getenv('DB_NAME'))) {
+    define('LARAVEL_START', microtime(true));
     require_once $basePath . '/vendor/autoload.php';
     $app = require $basePath . '/bootstrap/app.php';
     $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
@@ -61,9 +65,11 @@ if (!is_file($flagFile) && (getenv('DB_HOST') || getenv('DB_DATABASE') || getenv
     } catch (Throwable $e) {
         error_log('Wasmer auto-migrate error: ' . $e->getMessage());
     }
+
+    // Tangani request pertama langsung dengan instance $app (hindari require_once mengembalikan true)
+    $app->handleRequest(Illuminate\Http\Request::capture());
+    return;
 }
 
-// 4. Jalankan Laravel
-$_SERVER['SCRIPT_FILENAME'] = $publicPath . '/index.php';
-$_SERVER['SCRIPT_NAME'] = '/index.php';
+// 4. Jalankan Laravel normal
 require $publicPath . '/index.php';

@@ -109,8 +109,8 @@ class PaymentController extends Controller
                         'name'     => substr($item->menu_name, 0, 50),
                     ])->toArray(),
                     'enabled_payments' => $order->payment_method === 'qris'
-                        ? ['gopay', 'qris']
-                        : ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'mandiri_bill'],
+                        ? ['other_qris', 'gopay']
+                        : ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'echannel', 'cimb_va', 'bsi_va'],
                     'expiry' => [
                         'start_time' => now()->format('Y-m-d H:i:s O'),
                         'unit'       => 'minute',
