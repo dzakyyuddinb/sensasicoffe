@@ -8,10 +8,15 @@
 <!-- Mobile Search & Filter -->
 <div class="card" style="margin-bottom:0.85rem;padding:0.85rem">
     <form action="{{ route('admin.orders.index') }}" method="GET" style="display:flex;flex-direction:column;gap:8px">
-        <div style="position:relative">
-            <i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:0.8rem"></i>
-            <input type="text" name="search" class="form-control" style="padding-left:30px;font-size:0.82rem"
-                   value="{{ request('search') }}" placeholder="Cari kode pesanan, nama, atau nomor meja...">
+        <div style="display:flex;gap:6px;align-items:center">
+            <div style="position:relative;flex:1">
+                <i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:0.8rem"></i>
+                <input type="text" name="search" class="form-control" style="padding-left:30px;font-size:0.82rem"
+                       value="{{ request('search') }}" placeholder="Cari kode pesanan, nama, atau meja...">
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" style="padding:8px 10px;white-space:nowrap" onclick="openQrScanner()" title="Scan QR Pesanan Customer">
+                <i class="fas fa-qrcode"></i> Scan QR
+            </button>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
             @php
@@ -98,7 +103,7 @@
                     $rankMap = ['pending' => 0, 'confirmed' => 1, 'preparing' => 2, 'served' => 3, 'completed' => 4];
                     $cur = $rankMap[$order->status] ?? 0;
                 @endphp
-                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06)">
+                <div class="order-step-grid" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.12)">
                     @foreach($quickSteps as $i => $st)
                         @php
                             $isCur = $order->status === $st['key'];
@@ -107,8 +112,8 @@
                         <button type="button"
                                 onclick="quickStatus({{ $order->id }}, '{{ $st['key'] }}', '{{ $st['label'] }}')"
                                 {{ $isCur ? 'disabled' : '' }}
-                                style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;border-radius:8px;font-family:inherit;font-size:0.64rem;font-weight:700;cursor:{{ $isCur ? 'default' : 'pointer' }};border:1px solid {{ $isCur ? '#B9F6CA' : ($isDone ? 'rgba(185,246,202,0.4)' : 'var(--border)') }};background:{{ $isCur ? 'rgba(34,197,94,0.28)' : ($isDone ? 'rgba(34,197,94,0.08)' : 'var(--card2)') }};color:{{ $isCur ? '#FFFFFF' : ($isDone ? '#B9F6CA' : 'var(--text)') }}">
-                            <i class="fas {{ $st['icon'] }}" style="font-size:0.78rem"></i>
+                                class="action-step-btn compact {{ $isCur ? 'is-current' : ($isDone ? 'is-passed' : '') }}">
+                            <i class="fas {{ $st['icon'] }}" style="font-size:0.8rem"></i>
                             <span>{{ $st['label'] }}</span>
                         </button>
                     @endforeach

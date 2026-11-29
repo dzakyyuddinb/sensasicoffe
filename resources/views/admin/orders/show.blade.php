@@ -120,7 +120,7 @@
         @endphp
 
         @if(!$order->isCancelled())
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px">
+            <div class="order-step-grid" style="margin-bottom:10px">
                 @foreach($steps as $idx => $st)
                     @php
                         $stepRank = $idx + 1;
@@ -128,7 +128,7 @@
                         $isPassed = $curRank > $stepRank;
                     @endphp
                     <button type="button" onclick="doStatus('{{ $st['key'] }}')" {{ $isCurrent ? 'disabled' : '' }}
-                        style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:9px 4px;border-radius:10px;font-family:inherit;font-size:0.68rem;font-weight:700;cursor:{{ $isCurrent ? 'default' : 'pointer' }};transition:all 0.2s;border:1.5px solid {{ $isCurrent ? '#B9F6CA' : ($isPassed ? 'rgba(185,246,202,0.45)' : 'var(--border)') }};background:{{ $isCurrent ? 'rgba(34,197,94,0.28)' : ($isPassed ? 'rgba(34,197,94,0.1)' : 'var(--card2)') }};color:{{ $isCurrent ? '#FFFFFF' : ($isPassed ? '#B9F6CA' : 'var(--text)') }}">
+                        class="action-step-btn {{ $isCurrent ? 'is-current' : ($isPassed ? 'is-passed' : '') }}">
                         <i class="fas {{ $st['icon'] }}" style="font-size:0.95rem"></i>
                         <span>{{ $st['label'] }}</span>
                     </button>

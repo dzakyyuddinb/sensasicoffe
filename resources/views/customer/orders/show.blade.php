@@ -51,19 +51,20 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        background: rgba(34, 197, 94, 0.15);
-        border: 1px solid rgba(34, 197, 94, 0.3);
-        color: #4ade80;
+        background: #15803D;
+        border: 1px solid #166534;
+        color: #FFFFFF;
         font-size: 0.7rem;
-        font-weight: 700;
-        padding: 3px 10px;
+        font-weight: 800;
+        padding: 4px 11px;
         border-radius: 50px;
         margin-bottom: 0.5rem;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.28);
     }
     .live-dot {
-        width: 6px;
-        height: 6px;
-        background: #22c55e;
+        width: 7px;
+        height: 7px;
+        background: #86EFAC;
         border-radius: 50%;
         animation: pulse 1.5s infinite;
     }
@@ -133,7 +134,7 @@
         display: none;
     }
     .timeline-step.completed::before {
-        background: var(--success);
+        background: #16A34A;
     }
 
     .step-icon-wrap {
@@ -151,24 +152,26 @@
     }
 
     .step-icon-wrap.completed {
-        background: var(--success);
+        background: #16A34A;
         color: #FFFFFF;
-        box-shadow: 0 0 16px rgba(34, 197, 94, 0.4);
+        border: 2px solid #86EFAC;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     }
     .step-icon-wrap.current {
-        background: var(--primary);
-        color:#fff;
-        box-shadow: 0 0 16px rgba(92,13,12, 0.5);
+        background: #FFFFFF;
+        color: #E62609;
+        border: 2px solid #FFE3DD;
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.28);
         animation: stepPulse 2s infinite;
     }
     @keyframes stepPulse {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(92,13,12, 0.5); }
-        50% { box-shadow: 0 0 0 8px rgba(92,13,12, 0); }
+        0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); }
+        50% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); }
     }
     .step-icon-wrap.waiting {
-        background: var(--bg-card2);
-        border: 2px solid var(--border);
-        color: var(--text-muted);
+        background: #7A1404;
+        border: 2px solid rgba(255, 227, 221, 0.45);
+        color: #FFD2C8;
     }
 
     .step-details {
@@ -192,12 +195,14 @@
 
     /* Cancelled Alert Box */
     .cancelled-box {
-        background: rgba(239, 68, 68, 0.15);
-        border: 1.5px solid rgba(239, 68, 68, 0.35);
+        background: #7F1D1D;
+        border: 1.5px solid #FCA5A5;
+        color: #FFFFFF;
         border-radius: var(--radius);
         padding: 1rem;
         margin-bottom: 1rem;
         text-align: center;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.32);
         color: #f87171;
     }
 
@@ -255,21 +260,24 @@
         gap: 8px;
     }
 
-    /* Badges */
+    /* Badges — solid high-contrast colors */
     .badge {
         display: inline-flex;
         align-items: center;
-        padding: 3px 8px;
+        gap: 4px;
+        padding: 4px 10px;
         border-radius: 50px;
-        font-size: 0.7rem;
-        font-weight: 700;
+        font-size: 0.72rem;
+        font-weight: 800;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.22);
     }
-    .badge-yellow { background: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
-    .badge-blue   { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
-    .badge-orange { background: rgba(249,115,22,0.15); color: #fb923c; border: 1px solid rgba(249,115,22,0.3); }
-    .badge-green  { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
-    .badge-red    { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
-    .badge-gray   { background: rgba(255,255,255,0.08); color: var(--text-muted); }
+    .badge-yellow { background: #FACC15; color: #1C1917; border: 1px solid #CA8A04; }
+    .badge-blue   { background: #2563EB; color: #FFFFFF; border: 1px solid #1D4ED8; }
+    .badge-orange { background: #7C3AED; color: #FFFFFF; border: 1px solid #6D28D9; }
+    .badge-purple { background: #7C3AED; color: #FFFFFF; border: 1px solid #6D28D9; }
+    .badge-green  { background: #15803D; color: #FFFFFF; border: 1px solid #166534; }
+    .badge-red    { background: #7F1D1D; color: #FFFFFF; border: 1px solid #FCA5A5; }
+    .badge-gray   { background: #334155; color: #FFFFFF; border: 1px solid #475569; }
 </style>
 @endpush
 

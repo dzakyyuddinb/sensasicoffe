@@ -150,19 +150,41 @@
             justify-content: center;
         }
 
-        /* Flash Messages */
+        /* Flash Messages & Toasts — solid high-contrast colors */
         .flash {
-            padding: 10px 14px;
+            padding: 11px 14px;
             border-radius: var(--radius-sm);
             margin: 0.5rem 1rem;
             display: flex;
             align-items: center;
-            gap: 8px;
-            font-size: 0.82rem;
-            font-weight: 500;
+            gap: 9px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.35);
         }
-        .flash-success { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.3); color: var(--success); }
-        .flash-error   { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); color: var(--danger); }
+        .flash-success { background: #15803D; border: 1.5px solid #166534; color: #FFFFFF; }
+        .flash-error   { background: #991B1B; border: 1.5px solid #7F1D1D; color: #FFFFFF; }
+        .flash-warning { background: #B45309; border: 1.5px solid #92400E; color: #FFFFFF; }
+
+        .app-toast {
+            position: fixed;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            width: calc(100% - 2rem);
+            max-width: 428px;
+            margin: 0;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            pointer-events: auto;
+        }
 
         /* Main View */
         main {
@@ -372,13 +394,24 @@
         }
         updateCartUI();
 
+        let activeToastTimer = null;
         function showToast(message, type = 'success') {
+            document.querySelectorAll('.app-toast').forEach(el => el.remove());
+            if (activeToastTimer) clearTimeout(activeToastTimer);
+
+            const icons = {
+                success: 'check-circle',
+                error: 'exclamation-circle',
+                warning: 'exclamation-triangle',
+            };
+            const safeType = icons[type] ? type : 'success';
             const toast = document.createElement('div');
-            toast.className = 'flash flash-' + type + ' animate-slide';
-            toast.style.cssText = 'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:9999;width:calc(100% - 2rem);max-width:420px;padding:12px 16px;border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,0.6)';
-            toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i> ${message}`;
+            toast.className = 'app-toast flash-' + safeType + ' animate-slide';
+            toast.setAttribute('role', 'status');
+            toast.innerHTML = `<i class="fas fa-${icons[safeType]}" style="font-size:1rem;flex-shrink:0"></i><span>${message}</span>`;
+            toast.addEventListener('click', () => toast.remove());
             document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), 3200);
+            activeToastTimer = setTimeout(() => toast.remove(), 2500);
         }
 
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;

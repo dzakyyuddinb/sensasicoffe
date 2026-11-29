@@ -13,14 +13,16 @@
         .success-animation {
             width: 80px;
             height: 80px;
-            background: rgba(34, 197, 94, 0.15);
-            border: 3px solid var(--success);
+            background: #15803D;
+            border: 3px solid #86EFAC;
+            color: #FFFFFF;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 2.2rem;
             margin: 0 auto 1rem;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
             animation: scaleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
@@ -105,12 +107,25 @@
         .status-circle {
             width: 36px; height: 36px; border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
-            font-size: 0.9rem; position: relative; z-index: 1;
+            font-size: 0.9rem; font-weight: 800; position: relative; z-index: 1;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.28);
         }
-        .status-circle.done { background: var(--success); color: #160404; }
-        .status-circle.pending { background: var(--primary); color: #fff; }
-        .status-circle.waiting { background: var(--bg-card); border: 2px solid var(--border); color: var(--text-muted); }
-        .status-label { font-size: 0.7rem; color: var(--text-muted); text-align: center; }
+        .status-circle.done { background: #16A34A; color: #FFFFFF; border: 2px solid #86EFAC; }
+        .status-circle.pending { background: #FACC15; color: #1C1917; border: 2px solid #CA8A04; }
+        .status-circle.waiting { background: #7A1404; border: 2px solid rgba(255,227,221,0.45); color: #FFD2C8; }
+        .status-label { font-size: 0.7rem; color: #FFE3DD; font-weight: 600; text-align: center; }
+
+        .pay-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 50px;
+            font-size: 0.74rem;
+            font-weight: 800;
+        }
+        .pay-pill-paid { background: #15803D; color: #FFFFFF; border: 1px solid #166534; }
+        .pay-pill-wait { background: #FACC15; color: #1C1917; border: 1px solid #CA8A04; }
 
         .action-buttons {
             display: flex;
@@ -164,8 +179,10 @@
             </div>
             <div class="info-row">
                 <span class="info-label">Status Bayar</span>
-                <span class="info-value" id="success-pay-status" style="color:{{ $order->isPaid() ? 'var(--success)' : 'var(--warning)' }}">
-                    {!! $order->isPaid() ? '<i class="fas fa-check-circle"></i> Lunas' : '<i class="fas fa-hourglass-half"></i> Menunggu' !!}
+                <span class="info-value">
+                    <span id="success-pay-status" class="pay-pill {{ $order->isPaid() ? 'pay-pill-paid' : 'pay-pill-wait' }}">
+                        {!! $order->isPaid() ? '<i class="fas fa-check-circle"></i> Lunas' : '<i class="fas fa-hourglass-half"></i> Menunggu' !!}
+                    </span>
                 </span>
             </div>
             <div class="info-row">
@@ -253,7 +270,7 @@
                 if (data.is_paid) {
                     clearInterval(poll);
                     const ps = document.getElementById('success-pay-status');
-                    if (ps) { ps.style.color = 'var(--success)'; ps.innerHTML = '<i class="fas fa-check-circle"></i> Lunas'; }
+                    if (ps) { ps.className = 'pay-pill pay-pill-paid'; ps.innerHTML = '<i class="fas fa-check-circle"></i> Lunas'; }
                     const qr = document.getElementById('cash-qr-wrap');
                     if (qr) qr.style.display = 'none';
                     const rb = document.getElementById('success-receipt-btn');

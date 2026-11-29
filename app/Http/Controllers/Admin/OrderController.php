@@ -40,6 +40,47 @@ class OrderController extends Controller
         return view('admin.orders.index', compact('orders', 'statuses'));
     }
 
+    /**
+     * Cari pesanan berdasarkan hasil scan QR code customer, lalu langsung buka detail pesanan.
+     */
+    public function lookupByCode(Request $request)
+    {
+        Order::expireUnpaid();
+
+        $raw = trim((string) $request->query('code', ''));
+        if (preg_match('/(ORD-[A-Z0-9-]+)/i', $raw, $m)) {
+            $code = strtoupper($m[1]);
+        } else {
+            $code = strtoupper($raw);
+        }
+
+        $order = $code !== ''
+            ? Order::visibleToCashier()->whereRaw('UPPER(order_code) = ?', [$code])->first()
+            : null;
+
+        if (!$order) {
+            $msg = 'Pesanan "' . ($code ?: '-') . '" tidak ditemukan atau belum dibayar.';
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'found'   => false,
+                    'message' => $msg,
+                ], 404);
+            }
+            return redirect()->route('admin.orders.index')->with('error', $msg);
+        }
+
+        $url = route('admin.orders.show', $order);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'found'        => true,
+                'order_code'   => $order->order_code,
+                'redirect_url' => $url,
+            ]);
+        }
+
+        return redirect($url);
+    }
+
     public function show(Order $order)
     {
         abort_unless($order->isQueued(), 404);

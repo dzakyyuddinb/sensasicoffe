@@ -106,17 +106,15 @@
         z-index: 1;
         display: flex;
         flex-direction: column;
-        gap: 0.55rem;
+        justify-content: center;
+        gap: 0.85rem;
         flex: 1;
         min-height: 0;
-        margin: 0.2rem 0;
+        margin: 0.4rem 0;
     }
 
-    /* Choice Card — compact for mobile */
+    /* Choice Card — clean and compact for mobile */
     .choice-card {
-        flex: 1;
-        min-height: 0;
-        max-height: 130px;
         text-decoration: none;
         color: inherit;
         border-radius: 16px;
@@ -124,8 +122,8 @@
         overflow: hidden;
         display: flex;
         align-items: center;
-        padding: 0.7rem 0.9rem;
-        gap: 0.75rem;
+        padding: 1rem 1.05rem;
+        gap: 0.9rem;
         box-sizing: border-box;
         transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
         cursor: pointer;
@@ -227,37 +225,26 @@
     .badge-count { font-size: 0.65rem; color: var(--text-muted); }
 
     .card-heading {
-        font-size: clamp(1rem, 3.5vw, 1.2rem);
+        font-size: clamp(1.12rem, 4vw, 1.32rem);
         font-weight: 800;
         color: #FFFFFF;
         line-height: 1.15;
     }
 
-    .card-description {
-        font-size: clamp(0.66rem, 2.2vw, 0.74rem);
-        color: var(--text-muted);
-        line-height: 1.3;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-
-    /* Action Pill */
-    .card-action-btn {
-        display: inline-flex;
+    .card-chevron {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: flex;
         align-items: center;
-        gap: 4px;
-        margin-top: 3px;
-        font-size: 0.7rem;
-        font-weight: 700;
-        padding: 3px 9px;
-        border-radius: 50px;
-        width: fit-content;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 0.85rem;
+        position: relative;
+        z-index: 1;
     }
-
-    .food-card .card-action-btn { background: var(--primary); color: #fff; }
-    .drink-card .card-action-btn { background: #3b82f6; color: #FFFFFF; }
+    .food-card .card-chevron { background: rgba(255, 227, 221, 0.14); color: #FFE3DD; }
+    .drink-card .card-chevron { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
 
     /* Bottom Info & Navigation */
     .home-bottom-bar {
@@ -266,28 +253,11 @@
         flex-shrink: 0;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        padding-top: 0.3rem;
-        border-top: 1px solid rgba(255, 255, 255, 0.05);
-        font-size: 0.68rem;
+        justify-content: flex-end;
+        padding-top: 0.35rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 0.72rem;
         color: var(--text-muted);
-    }
-
-    .bottom-features {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-    }
-
-    .bottom-feat-item {
-        display: flex;
-        align-items: center;
-        gap: 3px;
-    }
-
-    .bottom-feat-item i {
-        color: var(--primary-light);
-        font-size: 0.62rem;
     }
 
     .admin-link {
@@ -295,11 +265,12 @@
         text-decoration: none;
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        font-size: 0.68rem;
-        padding: 2px 7px;
-        border-radius: 5px;
-        background: rgba(255, 255, 255, 0.04);
+        gap: 5px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.08);
     }
     .admin-link:hover { color: var(--primary-light); }
 </style>
@@ -324,7 +295,7 @@
         </p>
     </header>
 
-    <!-- The 2 Full Viewport Category Choice Cards -->
+    <!-- The 2 Category Choice Cards -->
     <div class="cards-stack">
         <!-- Card 1: Makanan -->
         <a href="{{ route('customer.menu', 'food') }}" class="choice-card food-card" id="btn-makanan">
@@ -337,13 +308,9 @@
                     <span class="badge-count">{{ $foodCount ?? '12' }} Menu Tersedia</span>
                 </div>
                 <div class="card-heading">Makanan</div>
-                <p class="card-description">
-                    Aneka Nasi, Mie, Ayam, Snack gurih, Pasta &amp; Dessert lezat
-                </p>
-                <div class="card-action-btn">
-                    <span>Pilih Makanan</span>
-                    <i class="fas fa-arrow-right" style="font-size:0.6rem"></i>
-                </div>
+            </div>
+            <div class="card-chevron">
+                <i class="fas fa-chevron-right"></i>
             </div>
         </a>
 
@@ -358,36 +325,15 @@
                     <span class="badge-count">{{ $drinkCount ?? '9' }} Menu Tersedia</span>
                 </div>
                 <div class="card-heading">Minuman</div>
-                <p class="card-description">
-                    Kopi Espresso, Kopi Susu Aren, Teh, Mocktail &amp; Jus Segar
-                </p>
-                <div class="card-action-btn">
-                    <span>Pilih Minuman</span>
-                    <i class="fas fa-arrow-right" style="font-size:0.6rem"></i>
-                </div>
+            </div>
+            <div class="card-chevron">
+                <i class="fas fa-chevron-right"></i>
             </div>
         </a>
     </div>
 
     <!-- Bottom Info Bar -->
     <footer class="home-bottom-bar">
-        <div class="bottom-features">
-            <div class="bottom-feat-item">
-                <i class="fas fa-bolt"></i>
-                <span>Cepat</span>
-            </div>
-            <span>•</span>
-            <div class="bottom-feat-item">
-                <i class="fas fa-qrcode"></i>
-                <span>QRIS &amp; Tunai</span>
-            </div>
-            <span>•</span>
-            <div class="bottom-feat-item">
-                <i class="fas fa-concierge-bell"></i>
-                <span>Diantar ke Meja</span>
-            </div>
-        </div>
-
         <a href="{{ route('admin.login') }}" class="admin-link" title="Akses Admin / Kasir">
             <i class="fas fa-lock"></i> Kasir
         </a>

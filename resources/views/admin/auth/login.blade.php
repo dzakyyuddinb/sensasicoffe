@@ -135,28 +135,32 @@
         }
 
         .alert-error {
-            background: rgba(0,0,0,0.28);
-            border: 1px solid #FFE08A;
-            color: #FFE08A;
-            padding: 10px 12px;
+            background: #991B1B;
+            border: 1.5px solid #7F1D1D;
+            color: #FFFFFF;
+            padding: 11px 13px;
             border-radius: 10px;
-            font-size: 0.82rem;
+            font-size: 0.83rem;
+            font-weight: 700;
             margin-bottom: 1rem;
             display: flex;
             align-items: center;
             gap: 8px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.35);
         }
         .alert-success {
-            background: rgba(0,0,0,0.25);
-            border: 1px solid #B9F6CA;
-            color: #B9F6CA;
-            padding: 10px 12px;
+            background: #15803D;
+            border: 1.5px solid #166534;
+            color: #FFFFFF;
+            padding: 11px 13px;
             border-radius: 10px;
-            font-size: 0.82rem;
+            font-size: 0.83rem;
+            font-weight: 700;
             margin-bottom: 1rem;
             display: flex;
             align-items: center;
             gap: 8px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.35);
         }
     </style>
 </head>

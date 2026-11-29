@@ -5,14 +5,17 @@
 @section('page-subtitle', 'Hai, ' . auth()->user()->name)
 
 @section('content')
-<!-- Pencarian Cepat Pesanan / Kode QR -->
+<!-- Pencarian Cepat Pesanan / Scan QR -->
 <form action="{{ route('admin.orders.index') }}" method="GET" class="card" style="padding:0.65rem;display:flex;gap:6px;align-items:center">
     <div style="position:relative;flex:1">
         <i class="fas fa-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:0.8rem"></i>
         <input type="text" name="search" class="form-control" style="padding-left:30px;font-size:0.82rem"
-               placeholder="Cari kode pesanan (ORD-...), nama, meja...">
+               placeholder="Cari kode (ORD-...), nama, meja...">
     </div>
-    <button type="submit" class="btn btn-primary btn-sm" style="padding:8px 12px">Cari</button>
+    <button type="submit" class="btn btn-primary btn-sm" style="padding:8px 11px">Cari</button>
+    <button type="button" class="btn btn-outline btn-sm" style="padding:8px 10px;white-space:nowrap" onclick="openQrScanner()" title="Scan QR Pesanan Customer">
+        <i class="fas fa-qrcode"></i> Scan QR
+    </button>
 </form>
 
 <!-- Stats 2x2 Grid -->

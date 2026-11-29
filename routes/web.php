@@ -100,6 +100,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             Route::prefix('orders')->name('orders.')->group(function () {
                 Route::get('/', [OrderController::class, 'index'])->name('index');
+                Route::get('/lookup', [OrderController::class, 'lookupByCode'])->name('lookup');
                 Route::get('/{order}', [OrderController::class, 'show'])->name('show');
                 Route::patch('/{order}/status', [OrderController::class, 'updateStatus'])->name('update-status');
                 Route::patch('/{order}/cash-paid', [OrderController::class, 'markCashPaid'])->name('cash-paid');

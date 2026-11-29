@@ -268,21 +268,25 @@
         }
         .order-card-item:hover { border-color: var(--primary); }
 
-        /* Badges */
+        /* Badges — solid high-contrast colors */
         .badge {
             display: inline-flex;
             align-items: center;
-            padding: 2px 8px;
+            gap: 4px;
+            padding: 3px 9px;
             border-radius: 50px;
             font-size: 0.7rem;
-            font-weight: 700;
+            font-weight: 800;
+            letter-spacing: 0.1px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.22);
         }
-        .badge-yellow { background: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
-        .badge-blue   { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
-        .badge-purple { background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); }
-        .badge-green  { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
-        .badge-red    { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
-        .badge-gray   { background: rgba(255,255,255,0.08); color: var(--text-muted); }
+        .badge-yellow { background: #FACC15; color: #1C1917; border: 1px solid #CA8A04; }
+        .badge-blue   { background: #2563EB; color: #FFFFFF; border: 1px solid #1D4ED8; }
+        .badge-orange { background: #7C3AED; color: #FFFFFF; border: 1px solid #6D28D9; }
+        .badge-purple { background: #7C3AED; color: #FFFFFF; border: 1px solid #6D28D9; }
+        .badge-green  { background: #15803D; color: #FFFFFF; border: 1px solid #166534; }
+        .badge-red    { background: #7F1D1D; color: #FFFFFF; border: 1px solid #FCA5A5; }
+        .badge-gray   { background: #334155; color: #FFFFFF; border: 1px solid #475569; }
 
         /* Buttons */
         .btn {
@@ -300,12 +304,63 @@
             text-decoration: none;
             transition: all 0.2s;
         }
-        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary { background: var(--primary); color: #fff; border: 1.5px solid rgba(255,227,221,0.3); }
         .btn-primary:hover { background: var(--primary-dark); }
-        .btn-outline { background: transparent; color: var(--primary-light); border: 1.5px solid var(--primary); }
-        .btn-success { background: var(--success); color: white; }
-        .btn-danger { background: #5C0D0C; color: white; }
+        .btn-outline { background: #7A1404; color: #FFFFFF; border: 1.5px solid #FFE3DD; }
+        .btn-outline:hover { background: var(--primary); color: #FFFFFF; }
+        .btn-success { background: #15803D; color: #FFFFFF; border: 1.5px solid #166534; box-shadow: 0 4px 12px rgba(0,0,0,0.28); }
+        .btn-success:hover { background: #166534; }
+        .btn-danger { background: #7F1D1D; color: #FFFFFF; border: 1.5px solid #FCA5A5; }
+        .btn-danger:hover { background: #991B1B; }
         .btn-sm { padding: 5px 10px; font-size: 0.75rem; }
+
+        /* Cashier Order Action Step Buttons — bold solid contrast */
+        .order-step-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+        .action-step-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 9px 4px;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.68rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            background: #FFFFFF;
+            color: #5C0D0C;
+            border: 1.5px solid #FFE3DD;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+        }
+        .action-step-btn:hover:not(:disabled) {
+            background: #FFE3DD;
+            transform: translateY(-1px);
+            box-shadow: 0 5px 14px rgba(0,0,0,0.32);
+        }
+        .action-step-btn.is-current {
+            background: #15803D;
+            color: #FFFFFF;
+            border: 2px solid #86EFAC;
+            cursor: default;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+        }
+        .action-step-btn.is-passed {
+            background: #166534;
+            color: #DCFCE7;
+            border: 1.5px solid #4ADE80;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+        }
+        .action-step-btn.compact {
+            padding: 7px 2px;
+            font-size: 0.64rem;
+            border-radius: 8px;
+        }
 
         /* Form elements */
         .form-control {
@@ -324,18 +379,71 @@
         .form-hint { font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; }
         .form-error { font-size: 0.74rem; color: var(--danger); margin-top: 3px; }
 
-        /* Flash */
+        /* Flash & Toasts — solid high-contrast colors */
         .flash {
-            padding: 8px 12px;
+            padding: 10px 14px;
             border-radius: var(--radius-sm);
             margin-bottom: 0.85rem;
-            font-size: 0.8rem;
+            font-size: 0.82rem;
+            font-weight: 700;
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.32);
         }
-        .flash-success { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.3); color: var(--success); }
-        .flash-error   { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); color: var(--danger); }
+        .flash-success { background: #15803D; border: 1.5px solid #166534; color: #FFFFFF; }
+        .flash-error   { background: #991B1B; border: 1.5px solid #7F1D1D; color: #FFFFFF; }
+        .flash-warning { background: #B45309; border: 1.5px solid #92400E; color: #FFFFFF; }
+
+        .admin-toast {
+            position: fixed;
+            top: 62px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            width: calc(100% - 2rem);
+            max-width: 440px;
+            padding: 12px 15px;
+            border-radius: 12px;
+            font-size: 0.83rem;
+            font-weight: 700;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            text-decoration: none;
+            cursor: pointer;
+            animation: adminToastSlide 0.25s ease;
+        }
+        @keyframes adminToastSlide {
+            from { opacity: 0; transform: translate(-50%, -10px); }
+            to   { opacity: 1; transform: translate(-50%, 0); }
+        }
+
+        .audio-unlock-banner {
+            width: 100%;
+            background: #B45309;
+            color: #FFFFFF;
+            border: none;
+            border-bottom: 1.5px solid #92400E;
+            padding: 8px 14px;
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 700;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            cursor: pointer;
+            text-align: center;
+        }
+        .audio-unlock-banner:hover { background: #92400E; }
+
+        .top-btn.sound-active {
+            background: #15803D;
+            border-color: #166534;
+            color: #FFFFFF;
+        }
     </style>
     @stack('styles')
 </head>
@@ -352,6 +460,9 @@
 
             <div class="admin-top-actions">
                 @if(auth()->user()->isKasir())
+                    <button type="button" class="top-btn" id="sound-test-btn" onclick="testNotifSound()" title="Tes & Aktifkan Suara Notifikasi">
+                        <i class="fas fa-volume-up" id="sound-test-icon"></i>
+                    </button>
                     <a href="{{ route('admin.orders.index', ['status' => 'pending']) }}" class="top-btn" title="Pesanan Baru">
                         <i class="fas fa-bell"></i>
                         <span class="notif-dot" id="notif-dot"></span>
@@ -372,6 +483,13 @@
                 </form>
             </div>
         </header>
+
+        @if(auth()->user()->isKasir())
+            <button type="button" id="audio-unlock-banner" class="audio-unlock-banner" onclick="testNotifSound()">
+                <i class="fas fa-volume-mute"></i>
+                <span>Suara notifikasi belum aktif — ketuk di sini untuk mengaktifkan</span>
+            </button>
+        @endif
 
         <!-- Subheader -->
         <div class="page-header">
@@ -436,11 +554,149 @@
 
     <script>
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
+
+        let activeAdminToastTimer = null;
+        function showAdminToast(message, type = 'success', linkUrl = null) {
+            document.querySelectorAll('.admin-toast').forEach(el => el.remove());
+            if (activeAdminToastTimer) clearTimeout(activeAdminToastTimer);
+
+            const icons = {
+                success: 'bell',
+                error: 'exclamation-circle',
+                warning: 'exclamation-triangle',
+            };
+            const safeType = icons[type] ? type : 'success';
+            const el = document.createElement(linkUrl ? 'a' : 'div');
+            if (linkUrl) el.href = linkUrl;
+            el.className = 'admin-toast flash-' + safeType;
+            el.innerHTML = `<i class="fas fa-${icons[safeType]}" style="font-size:1rem;flex-shrink:0"></i><span style="flex:1">${message}</span>${linkUrl ? '<i class="fas fa-arrow-right" style="font-size:0.78rem;opacity:0.9"></i>' : ''}`;
+            if (!linkUrl) el.addEventListener('click', () => el.remove());
+            document.body.appendChild(el);
+            activeAdminToastTimer = setTimeout(() => el.remove(), linkUrl ? 6000 : 3500);
+        }
     </script>
 
     @if(auth()->user()->isKasir())
+    @include('admin.partials.qr-scanner-modal')
     <script>
         let sinceTs = null;
+        const seenOrderIds = new Set();
+        let notifAudioCtx = null;
+        const originalDocTitle = document.title;
+        let titleBlinkTimer = null;
+
+        function getNotifAudioContext() {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            if (!notifAudioCtx) {
+                notifAudioCtx = new AudioCtx();
+            }
+            return notifAudioCtx;
+        }
+
+        function updateAudioStatusUI() {
+            const banner = document.getElementById('audio-unlock-banner');
+            const btn = document.getElementById('sound-test-btn');
+            const icon = document.getElementById('sound-test-icon');
+            const isRunning = notifAudioCtx && notifAudioCtx.state === 'running';
+            if (banner) banner.style.display = isRunning ? 'none' : 'flex';
+            if (btn) btn.classList.toggle('sound-active', !!isRunning);
+            if (icon) icon.className = isRunning ? 'fas fa-volume-up' : 'fas fa-volume-mute';
+        }
+
+        function unlockNotifAudio() {
+            try {
+                const ctx = getNotifAudioContext();
+                if (!ctx) return Promise.resolve(false);
+                if (ctx.state === 'suspended') {
+                    return ctx.resume().then(() => {
+                        updateAudioStatusUI();
+                        return ctx.state === 'running';
+                    }).catch(() => {
+                        updateAudioStatusUI();
+                        return false;
+                    });
+                }
+                updateAudioStatusUI();
+                return Promise.resolve(ctx.state === 'running');
+            } catch (e) {
+                return Promise.resolve(false);
+            }
+        }
+
+        function playTone(ctx, freq, startOffset, duration, volume = 0.32, wave = 'triangle') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = wave;
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+            gain.gain.setValueAtTime(0.0001, ctx.currentTime + startOffset);
+            gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + startOffset + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + startOffset + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + startOffset);
+            osc.stop(ctx.currentTime + startOffset + duration + 0.02);
+        }
+
+        function playBeep() {
+            unlockNotifAudio().then(ready => {
+                if (!ready || !notifAudioCtx) {
+                    updateAudioStatusUI();
+                    return;
+                }
+                try {
+                    // Double doorbell chime (C6 -> E6 -> G6, diulang 2x agar jelas terdengar di kasir)
+                    [0, 0.45].forEach(base => {
+                        playTone(notifAudioCtx, 1046.5, base + 0.00, 0.16, 0.36, 'triangle');
+                        playTone(notifAudioCtx, 1318.5, base + 0.12, 0.16, 0.36, 'triangle');
+                        playTone(notifAudioCtx, 1568.0, base + 0.24, 0.24, 0.40, 'sine');
+                    });
+                } catch (e) {}
+            });
+            if (navigator.vibrate) {
+                try { navigator.vibrate([220, 100, 220, 100, 300]); } catch (e) {}
+            }
+        }
+
+        function testNotifSound() {
+            unlockNotifAudio().then(ready => {
+                playBeep();
+                if (ready) {
+                    showAdminToast('Suara notifikasi kasir aktif!', 'success');
+                } else {
+                    showAdminToast('Browser memblokir audio. Pastikan volume HP/laptop tidak senyap.', 'warning');
+                }
+            });
+        }
+
+        function startTitleBlink(count) {
+            if (titleBlinkTimer) clearInterval(titleBlinkTimer);
+            let toggle = false;
+            titleBlinkTimer = setInterval(() => {
+                document.title = toggle ? originalDocTitle : `(${count}) PESANAN BARU! | Sensasi Coffe`;
+                toggle = !toggle;
+            }, 900);
+        }
+
+        function stopTitleBlink() {
+            if (titleBlinkTimer) {
+                clearInterval(titleBlinkTimer);
+                titleBlinkTimer = null;
+                document.title = originalDocTitle;
+            }
+        }
+
+        // Otomatis buka kunci audio saat kasir menyentuh/klik layar pertama kali
+        ['click', 'touchstart', 'keydown'].forEach(evt => {
+            document.addEventListener(evt, () => {
+                unlockNotifAudio();
+                stopTitleBlink();
+            }, { passive: true });
+        });
+
+        // Cek status audio awal
+        getNotifAudioContext();
+        updateAudioStatusUI();
 
         function pollNewOrders() {
             fetch(`{{ route('admin.poll.orders') }}?since=${sinceTs ?? ''}`)
@@ -461,31 +717,23 @@
                     }
 
                     if (data.new_orders && data.new_orders.length > 0) {
-                        data.new_orders.forEach(order => {
-                            showAdminToast(`Pesanan baru: ${order.customer_name} (Meja ${order.table_number}) - ${order.payment}`);
+                        const freshOrders = data.new_orders.filter(o => !seenOrderIds.has(o.id));
+                        freshOrders.forEach(order => {
+                            seenOrderIds.add(order.id);
+                            showAdminToast(
+                                `Pesanan baru: ${order.customer_name} (Meja ${order.table_number}) - ${order.payment}`,
+                                'success',
+                                order.url
+                            );
                         });
-                        playBeep();
+                        if (freshOrders.length > 0) {
+                            playBeep();
+                            startTitleBlink(data.pending_count || freshOrders.length);
+                        }
                     }
                     sinceTs = data.server_time;
                 })
                 .catch(() => {});
-        }
-
-        function playBeep() {
-            try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const o = ctx.createOscillator(); const g = ctx.createGain();
-                o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.value = 0.08;
-                o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 250);
-            } catch (e) {}
-        }
-
-        function showAdminToast(message) {
-            const toast = document.createElement('div');
-            toast.style.cssText = 'position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:9999;background:#B01D06;border:1.5px solid #5C0D0C;color:#FFFFFF;padding:10px 14px;border-radius:10px;font-size:0.8rem;font-weight:600;width:calc(100% - 2rem);max-width:440px;box-shadow:0 8px 30px rgba(0,0,0,0.6);display:flex;align-items:center;gap:8px';
-            toast.innerHTML = `<i class="fas fa-bell" style="color:#FFE3DD"></i> ${message}`;
-            document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), 4000);
         }
 
         pollNewOrders();

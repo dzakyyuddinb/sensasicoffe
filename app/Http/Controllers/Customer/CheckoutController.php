@@ -51,7 +51,7 @@ class CheckoutController extends Controller
             'customer_name'    => 'required|string|max:100',
             'customer_phone'   => 'nullable|string|max:20',
             'table_number'     => 'required|string|max:10',
-            'payment_method'   => 'required|in:qris,cash,bank_transfer',
+            'payment_method'   => 'required|in:qris,cash',
             'notes'            => 'nullable|string|max:500',
         ]);
 

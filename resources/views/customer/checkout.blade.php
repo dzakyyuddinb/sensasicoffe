@@ -31,8 +31,8 @@
         display: flex; align-items: center; justify-content: center;
         font-weight: 700; font-size: 0.75rem;
     }
-    .step.done .step-num { background: var(--success); color: white; }
-    .step.active .step-num { background: var(--primary); color:#fff; }
+    .step.done .step-num { background: #16A34A; color: white; }
+    .step.active .step-num { background: var(--primary); color: #fff; }
     .step.inactive .step-num { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-muted); }
     .step.inactive { color: var(--text-muted); }
     .step-line { flex: 1; height: 2px; background: var(--border); margin: 0 8px; }
@@ -70,33 +70,106 @@
         font-size: 0.85rem;
         transition: border-color 0.2s;
     }
-    .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(92,13,12,0.1); }
-    .form-hint { font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; }
+    .form-control:focus { outline: none; border-color: #FFE3DD; box-shadow: 0 0 0 3px rgba(255,227,221,0.18); }
+    .form-hint { font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; }
     .error-msg { font-size: 0.74rem; color: var(--danger); margin-top: 3px; }
 
-    /* Payment methods */
-    .payment-grid { display: flex; flex-direction: column; gap: 8px; }
+    /* Locked table input from QR scan */
+    .locked-input-wrap { position: relative; }
+    .locked-input-wrap .form-control {
+        background: #7A1404;
+        border-color: rgba(255, 227, 221, 0.45);
+        font-weight: 800;
+        padding-right: 38px;
+        cursor: not-allowed;
+        pointer-events: none;
+        user-select: none;
+    }
+    .locked-input-badge {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #FFE3DD;
+        font-size: 0.85rem;
+        pointer-events: none;
+    }
+
+    /* Payment methods — clear high-contrast unselected / hover / selected states */
+    .payment-grid { display: flex; flex-direction: column; gap: 10px; }
 
     .payment-option { position: relative; }
-    .payment-option input { position: absolute; opacity: 0; }
+    .payment-option input { position: absolute; opacity: 0; pointer-events: none; }
     .payment-card {
-        border: 1.5px solid var(--border);
-        border-radius: var(--radius-sm);
-        padding: 0.85rem 1rem;
+        background: #8F1805;
+        border: 1.5px solid rgba(255, 227, 221, 0.35);
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
         display: flex;
         align-items: center;
         gap: 12px;
         cursor: pointer;
-        transition: all 0.2s;
+        color: #FFFFFF;
+        transition: all 0.18s ease;
     }
-    .payment-card:hover { border-color: rgba(92,13,12,0.4); }
+    .payment-card:hover {
+        background: #751304;
+        border-color: #FFFFFF;
+        transform: translateY(-1px);
+        box-shadow: 0 5px 16px rgba(0, 0, 0, 0.28);
+    }
+    .payment-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.12);
+        color: #FFE3DD;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+        transition: all 0.18s ease;
+    }
+    .payment-info { flex: 1; min-width: 0; }
+    .payment-name { font-weight: 800; font-size: 0.92rem; line-height: 1.2; }
+    .payment-desc { font-size: 0.74rem; color: #FFD2C8; margin-top: 2px; transition: color 0.18s ease; }
+    .payment-check {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 227, 221, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: transparent;
+        font-size: 0.72rem;
+        flex-shrink: 0;
+        transition: all 0.18s ease;
+    }
     .payment-option input:checked + .payment-card {
-        border-color: var(--primary);
-        background: rgba(92,13,12,0.08);
+        background: #FFFFFF;
+        border: 2px solid #16A34A;
+        color: #5C0D0C;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        transform: translateY(-1px);
     }
-    .payment-icon { font-size: 1.6rem; flex-shrink: 0; }
-    .payment-name { font-weight: 700; font-size: 0.85rem; }
-    .payment-desc { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+    .payment-option input:checked + .payment-card .payment-icon {
+        background: #FFE3DD;
+        color: #E62609;
+    }
+    .payment-option input:checked + .payment-card .payment-desc {
+        color: #7A4A42;
+    }
+    .payment-option input:checked + .payment-card .payment-check {
+        background: #16A34A;
+        border-color: #16A34A;
+        color: #FFFFFF;
+    }
+    .payment-option input:focus-visible + .payment-card {
+        outline: 2px solid #FFFFFF;
+        outline-offset: 2px;
+    }
 
     /* Order Summary */
     .order-summary {
@@ -114,13 +187,13 @@
     .summary-divider { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
 
     .summary-row { display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 6px; }
-    .summary-row.total { font-weight: 800; font-size: 1rem; color:var(--primary-light); }
+    .summary-row.total { font-weight: 800; font-size: 1rem; color: var(--primary-light); }
     .summary-row .muted { color: var(--text-muted); }
 
     .submit-btn {
         width: 100%;
         background: var(--primary);
-        color:#fff;
+        color: #fff;
         border: none;
         border-radius: var(--radius-sm);
         padding: 14px;
@@ -188,12 +261,13 @@
                         <div class="form-group">
                             <label class="form-label">Nomor Meja <span class="req">*</span></label>
                             @if($scannedTable)
-                                <input type="text" name="table_number" class="form-control"
-                                       value="{{ $scannedTable }}" readonly required
-                                       style="opacity:.9;font-weight:700">
+                                <div class="locked-input-wrap">
+                                    <input type="text" name="table_number" class="form-control"
+                                           value="{{ $scannedTable }}" readonly tabindex="-1" aria-readonly="true" required>
+                                    <span class="locked-input-badge" title="Nomor meja terkunci"><i class="fas fa-lock"></i></span>
+                                </div>
                                 <div class="form-hint">
-                                    <i class="fas fa-qrcode"></i> Terisi otomatis dari QR meja.
-                                    <a href="{{ route('customer.table.reset') }}" style="color:var(--primary-light)">Bukan meja ini?</a>
+                                    <i class="fas fa-lock"></i> Terisi otomatis &amp; terkunci dari QR meja.
                                 </div>
                             @else
                                 <input type="text" name="table_number" class="form-control"
@@ -208,7 +282,6 @@
                                    placeholder="08xxxxxxxxxx"
                                    value="{{ old('customer_phone') }}">
                         </div>
-
                     </div>
 
                     <div class="form-group" style="margin-top:1rem">
@@ -230,8 +303,11 @@
                                    {{ old('payment_method') === 'qris' ? 'checked' : '' }} required>
                             <label class="payment-card" for="pm-qris">
                                 <div class="payment-icon"><i class="fas fa-qrcode"></i></div>
-                                <div class="payment-name">QRIS</div>
-                                <div class="payment-desc">Scan & bayar</div>
+                                <div class="payment-info">
+                                    <div class="payment-name">QRIS</div>
+                                    <div class="payment-desc">Scan langsung dengan e-wallet / m-banking</div>
+                                </div>
+                                <div class="payment-check"><i class="fas fa-check"></i></div>
                             </label>
                         </div>
                         <div class="payment-option">
@@ -239,24 +315,18 @@
                                    {{ old('payment_method') === 'cash' ? 'checked' : '' }}>
                             <label class="payment-card" for="pm-cash">
                                 <div class="payment-icon"><i class="fas fa-money-bill-wave"></i></div>
-                                <div class="payment-name">Tunai</div>
-                                <div class="payment-desc">Bayar ke kasir</div>
-                            </label>
-                        </div>
-                        <div class="payment-option">
-                            <input type="radio" name="payment_method" id="pm-transfer" value="bank_transfer"
-                                   {{ old('payment_method') === 'bank_transfer' ? 'checked' : '' }}>
-                            <label class="payment-card" for="pm-transfer">
-                                <div class="payment-icon"><i class="fas fa-building-columns"></i></div>
-                                <div class="payment-name">Transfer Bank</div>
-                                <div class="payment-desc">Virtual account</div>
+                                <div class="payment-info">
+                                    <div class="payment-name">Tunai</div>
+                                    <div class="payment-desc">Bayar langsung ke kasir</div>
+                                </div>
+                                <div class="payment-check"><i class="fas fa-check"></i></div>
                             </label>
                         </div>
                     </div>
                     @error('payment_method') <div class="error-msg" style="margin-top:8px">{{ $message }}</div> @enderror
                 </div>
 
-                <!-- Submit only from sidebar button -->
+                <!-- Submit only from summary button -->
                 <button type="submit" id="submit-hidden" style="display:none"></button>
             </form>
         </div>
@@ -297,7 +367,7 @@
                     <span>Rp {{ number_format($cart['total'] ?? 0, 0, ',', '.') }}</span>
                 </div>
 
-                <button type="button" class="submit-btn" onclick="document.getElementById('checkout-form').submit()" id="place-order-btn">
+                <button type="button" class="submit-btn" onclick="document.getElementById('checkout-form').requestSubmit ? document.getElementById('checkout-form').requestSubmit() : document.getElementById('checkout-form').submit()" id="place-order-btn">
                     <i class="fas fa-check-circle"></i>
                     <span id="btn-text">Buat Pesanan</span>
                 </button>

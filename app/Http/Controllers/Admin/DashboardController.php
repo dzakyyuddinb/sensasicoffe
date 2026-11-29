@@ -66,13 +66,15 @@ class DashboardController extends Controller
         Order::expireUnpaid();
 
         $serverTime = now();
-        $since = $request->filled('since') ? \Illuminate\Support\Carbon::createFromTimestamp((int) $request->since) : null;
+        $since = $request->filled('since')
+            ? \Illuminate\Support\Carbon::createFromTimestamp((int) $request->since, config('app.timezone'))
+            : null;
 
         $newOrders = collect();
         if ($since) {
             $newOrders = Order::visibleToCashier()
                 ->with('items')
-                ->where('queued_at', '>', $since)
+                ->where('queued_at', '>=', $since->copy()->subSeconds(1))
                 ->where('status', 'pending')
                 ->orderBy('queued_at')
                 ->get()
@@ -85,6 +87,7 @@ class DashboardController extends Controller
                     'payment'       => $order->isPaid() ? 'Lunas' : 'Bayar di kasir',
                     'items_count'   => $order->items->count(),
                     'created_at'    => $order->queued_at->diffForHumans(),
+                    'url'           => route('admin.orders.show', $order),
                 ]);
         }
 

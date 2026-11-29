@@ -83,10 +83,13 @@ class CafeOrderTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
-        $response->assertSee('Pilih Makanan');
-        $response->assertSee('Pilih Minuman');
         $response->assertSee('Makanan');
         $response->assertSee('Minuman');
+        $response->assertSee(route('customer.menu', 'food'), false);
+        $response->assertSee(route('customer.menu', 'drink'), false);
+        $response->assertDontSee('Pilih Makanan');
+        $response->assertDontSee('Pilih Minuman');
+        $response->assertDontSee('Diantar ke Meja');
     }
 
     public function test_menu_pages_render_available_items(): void
@@ -285,12 +288,24 @@ class CafeOrderTest extends TestCase
             ->assertOk()
             ->assertSee($order->order_code);
 
-        // Another unpaid QRIS order past 15 mins expires and restores stock
+        // Virtual Account / bank_transfer is no longer offered or accepted
         $this->post('/cart/add', ['menu_id' => $this->drinkMenu->id, 'quantity' => 3])->assertOk();
+        $this->get('/checkout')
+            ->assertOk()
+            ->assertDontSee('Transfer Bank')
+            ->assertDontSee('Virtual account');
+
         $this->post('/checkout', [
             'customer_name' => 'Roni',
             'table_number' => '8',
             'payment_method' => 'bank_transfer',
+        ])->assertSessionHasErrors('payment_method');
+
+        // Another unpaid QRIS order past 15 mins expires and restores stock
+        $this->post('/checkout', [
+            'customer_name' => 'Roni',
+            'table_number' => '8',
+            'payment_method' => 'qris',
         ]);
         $expiredOrder = Order::where('customer_name', 'Roni')->first();
         $this->assertSame(17, $this->drinkMenu->fresh()->stock);
@@ -322,10 +337,11 @@ class CafeOrderTest extends TestCase
 
         $this->post('/cart/add', ['menu_id' => $this->foodMenu->id, 'quantity' => 1])->assertOk();
 
-        // Checkout page shows locked table 5 without email field
+        // Checkout page shows locked table 5 without email field or reset link
         $this->get('/checkout')
             ->assertOk()
-            ->assertSee('Terisi otomatis dari QR meja')
+            ->assertSee('terkunci dari QR meja')
+            ->assertDontSee('Bukan meja ini?')
             ->assertDontSee('customer_email');
 
         // Even if someone tampers with POST table_number, session table 5 wins
@@ -616,5 +632,52 @@ class CafeOrderTest extends TestCase
         $this->get('/media/menus/sample.txt')->assertOk();
         $this->get('/media/../.env')->assertStatus(404);
         $this->get('/media/menus/missing.jpg')->assertStatus(404);
+    }
+
+    public function test_kasir_can_lookup_order_by_scanned_qr_code(): void
+    {
+        // Buat pesanan tunai (langsung masuk antrean kasir)
+        $this->post('/cart/add', ['menu_id' => $this->foodMenu->id, 'quantity' => 1])->assertOk();
+        $this->post('/checkout', [
+            'customer_name' => 'Fajar',
+            'table_number' => '9',
+            'payment_method' => 'cash',
+        ]);
+        $cashOrder = Order::where('customer_name', 'Fajar')->firstOrFail();
+
+        // Buat pesanan QRIS yang belum dibayar (tidak boleh ditemukan di lookup kasir)
+        $this->post('/cart/add', ['menu_id' => $this->drinkMenu->id, 'quantity' => 1])->assertOk();
+        $this->post('/checkout', [
+            'customer_name' => 'Gita',
+            'table_number' => '10',
+            'payment_method' => 'qris',
+        ]);
+        $unpaidQris = Order::where('customer_name', 'Gita')->firstOrFail();
+
+        // Kasir scan QR -> redirect langsung ke detail pesanan
+        $this->actingAs($this->kasir, 'web')
+            ->get(route('admin.orders.lookup', ['code' => $cashOrder->order_code]))
+            ->assertRedirect(route('admin.orders.show', $cashOrder));
+
+        // Kasir scan via AJAX (termasuk huruf kecil / format URL) -> JSON redirect_url
+        $this->actingAs($this->kasir, 'web')
+            ->getJson(route('admin.orders.lookup', ['code' => 'https://sensasicoffe.wasmer.app/orders/' . strtolower($cashOrder->order_code)]))
+            ->assertOk()
+            ->assertJson([
+                'found' => true,
+                'order_code' => $cashOrder->order_code,
+                'redirect_url' => route('admin.orders.show', $cashOrder),
+            ]);
+
+        // Pesanan QRIS yang belum bayar -> 404
+        $this->actingAs($this->kasir, 'web')
+            ->getJson(route('admin.orders.lookup', ['code' => $unpaidQris->order_code]))
+            ->assertStatus(404)
+            ->assertJson(['found' => false]);
+
+        // Admin tetap diblokir 403 dari endpoint scan kasir
+        $this->actingAs($this->admin, 'web')
+            ->getJson(route('admin.orders.lookup', ['code' => $cashOrder->order_code]))
+            ->assertStatus(403);
     }
 }
