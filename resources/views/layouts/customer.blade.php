@@ -184,6 +184,11 @@
             align-items: center;
             gap: 9px;
             pointer-events: auto;
+            animation: toastDropDown 0.25s ease-out;
+        }
+        @keyframes toastDropDown {
+            from { opacity: 0; transform: translate(-50%, -26px); }
+            to   { opacity: 1; transform: translate(-50%, 0); }
         }
 
         /* Main View */
@@ -406,7 +411,7 @@
             };
             const safeType = icons[type] ? type : 'success';
             const toast = document.createElement('div');
-            toast.className = 'app-toast flash-' + safeType + ' animate-slide';
+            toast.className = 'app-toast flash-' + safeType;
             toast.setAttribute('role', 'status');
             toast.innerHTML = `<i class="fas fa-${icons[safeType]}" style="font-size:1rem;flex-shrink:0"></i><span>${message}</span>`;
             toast.addEventListener('click', () => toast.remove());

@@ -18,7 +18,7 @@
                 <i class="fas fa-qrcode"></i> Scan QR
             </button>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;width:100%">
             @php
                 $statusLabels = [
                     'pending'   => 'Menunggu Konfirmasi',
@@ -29,7 +29,7 @@
                     'cancelled' => 'Dibatalkan',
                 ];
             @endphp
-            <select name="status" class="form-control" style="font-size:0.78rem">
+            <select name="status" class="form-control" style="font-size:0.78rem;min-width:0;width:100%;max-width:100%;height:38px;padding:6px 8px">
                 <option value="">Semua Status</option>
                 @foreach($statuses as $s)
                     <option value="{{ $s }}" {{ request('status') === $s ? 'selected' : '' }}>
@@ -37,7 +37,7 @@
                     </option>
                 @endforeach
             </select>
-            <input type="date" name="date" class="form-control" style="font-size:0.78rem" value="{{ request('date') }}">
+            <input type="date" name="date" class="form-control" style="font-size:0.78rem;min-width:0;width:100%;max-width:100%;height:38px;padding:6px 8px;color-scheme:dark" value="{{ request('date') }}">
         </div>
         <div style="display:flex;gap:6px">
             <button type="submit" class="btn btn-primary btn-sm" style="flex:1">Filter</button>

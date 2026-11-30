@@ -669,6 +669,25 @@ class CafeOrderTest extends TestCase
                 'redirect_url' => route('admin.orders.show', $cashOrder),
             ]);
 
+        // Saran live 3 karakter terakhir menampilkan pesanan pending yang butuh konfirmasi
+        $last3 = substr($cashOrder->order_code, -3);
+        $this->actingAs($this->kasir, 'web')
+            ->getJson(route('admin.orders.lookup', ['suggest' => 1, 'q' => $last3]))
+            ->assertOk()
+            ->assertJsonFragment([
+                'order_code' => $cashOrder->order_code,
+                'redirect_url' => route('admin.orders.show', $cashOrder),
+            ]);
+
+        // Submit langsung 3 karakter terakhir juga langsung menemukan pesanan
+        $this->actingAs($this->kasir, 'web')
+            ->getJson(route('admin.orders.lookup', ['code' => $last3]))
+            ->assertOk()
+            ->assertJson([
+                'found' => true,
+                'order_code' => $cashOrder->order_code,
+            ]);
+
         // Pesanan QRIS yang belum bayar -> 404
         $this->actingAs($this->kasir, 'web')
             ->getJson(route('admin.orders.lookup', ['code' => $unpaidQris->order_code]))
@@ -679,5 +698,80 @@ class CafeOrderTest extends TestCase
         $this->actingAs($this->admin, 'web')
             ->getJson(route('admin.orders.lookup', ['code' => $cashOrder->order_code]))
             ->assertStatus(403);
+    }
+
+    public function test_forgot_and_reset_password_via_email_workflow(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+
+        $this->get(route('password.request'))->assertOk()->assertSee('Lupa Password');
+
+        $this->post(route('password.email'), [
+            'email' => $this->kasir->email,
+        ])->assertRedirect();
+
+        $capturedToken = null;
+        \Illuminate\Support\Facades\Notification::assertSentTo(
+            $this->kasir,
+            \App\Notifications\ResetPasswordNotification::class,
+            function ($notification) use (&$capturedToken) {
+                $capturedToken = $notification->token;
+                return !empty($capturedToken);
+            }
+        );
+
+        $this->assertNotNull($capturedToken);
+
+        $this->get(route('password.reset', ['token' => $capturedToken, 'email' => $this->kasir->email]))
+            ->assertOk()
+            ->assertSee('Atur Ulang Password');
+
+        $this->post(route('password.update'), [
+            'token' => $capturedToken,
+            'email' => $this->kasir->email,
+            'password' => 'KasirBaru2026!',
+            'password_confirmation' => 'KasirBaru2026!',
+        ])->assertRedirect(route('admin.login'));
+
+        // Login memakai password baru
+        $this->post(route('admin.login.post'), [
+            'email' => $this->kasir->email,
+            'password' => 'KasirBaru2026!',
+            'login_as' => 'kasir',
+        ])->assertRedirect(route('admin.dashboard'));
+        $this->assertAuthenticatedAs($this->kasir);
+    }
+
+    public function test_kasir_can_manage_fcm_token_and_service_worker_renders(): void
+    {
+        $this->get('/firebase-messaging-sw.js')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/javascript; charset=utf-8');
+
+        $token = 'fcm-test-token-device-abc123456';
+
+        // Kasir bisa simpan token FCM
+        $this->actingAs($this->kasir, 'web')
+            ->postJson(route('admin.fcm.store'), ['token' => $token])
+            ->assertOk()
+            ->assertJson(['saved' => true]);
+
+        $this->assertDatabaseHas('fcm_tokens', [
+            'user_id' => $this->kasir->id,
+            'token' => $token,
+        ]);
+
+        // Admin diblokir 403 dari endpoint FCM kasir
+        $this->actingAs($this->admin, 'web')
+            ->postJson(route('admin.fcm.store'), ['token' => 'admin-token'])
+            ->assertStatus(403);
+
+        // Kasir bisa hapus token FCM
+        $this->actingAs($this->kasir, 'web')
+            ->deleteJson(route('admin.fcm.destroy'), ['token' => $token])
+            ->assertOk()
+            ->assertJson(['deleted' => true]);
+
+        $this->assertDatabaseMissing('fcm_tokens', ['token' => $token]);
     }
 }

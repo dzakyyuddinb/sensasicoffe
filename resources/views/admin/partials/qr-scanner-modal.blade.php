@@ -8,12 +8,15 @@
         display: none;
         align-items: center;
         justify-content: center;
-        padding: 1rem;
+        padding: 0.85rem;
+        overflow-y: auto;
     }
     .qr-modal-backdrop.open { display: flex; }
     .qr-modal-card {
         width: 100%;
         max-width: 420px;
+        max-height: 92dvh;
+        overflow-y: auto;
         background: #B01D06;
         border: 1.5px solid #F5705A;
         border-radius: 18px;
@@ -25,10 +28,10 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 0.75rem;
+        margin-bottom: 0.7rem;
     }
     .qr-modal-title {
-        font-size: 0.96rem;
+        font-size: 0.95rem;
         font-weight: 800;
         display: flex;
         align-items: center;
@@ -50,7 +53,7 @@
 
     #qr-reader-box {
         width: 100%;
-        min-height: 260px;
+        min-height: 240px;
         border-radius: 12px;
         overflow: hidden;
         background: #140403;
@@ -59,15 +62,41 @@
     }
     #qr-reader-box video {
         width: 100% !important;
+        height: auto !important;
+        object-fit: cover;
         border-radius: 10px;
     }
+
+    .qr-cam-tools {
+        display: flex;
+        gap: 6px;
+        margin-top: 0.55rem;
+    }
+    .qr-cam-tool-btn {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        padding: 7px 8px;
+        border-radius: 8px;
+        background: #8F1805;
+        border: 1px solid rgba(255, 227, 221, 0.35);
+        color: #FFFFFF;
+        font-family: inherit;
+        font-size: 0.74rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .qr-cam-tool-btn:hover { background: #5C0D0C; }
+
     .qr-status-bar {
-        margin-top: 0.7rem;
+        margin-top: 0.55rem;
         padding: 8px 10px;
         border-radius: 10px;
         background: #8F1805;
         border: 1px solid rgba(255, 227, 221, 0.25);
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 600;
         text-align: center;
         color: #FFE3DD;
@@ -82,12 +111,53 @@
         border-color: #7F1D1D;
         color: #FFFFFF;
     }
+
+    .qr-manual-wrap {
+        margin-top: 0.75rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
     .qr-manual-form {
         display: flex;
         gap: 6px;
-        margin-top: 0.75rem;
-        padding-top: 0.75rem;
-        border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .qr-manual-hint {
+        font-size: 0.7rem;
+        color: #FFD2C8;
+        margin-top: 4px;
+    }
+
+    .qr-suggest-list {
+        margin-top: 0.6rem;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 190px;
+        overflow-y: auto;
+    }
+    .qr-suggest-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: #FFFFFF;
+        color: #5C0D0C;
+        text-decoration: none;
+        border: 1.5px solid #FFE3DD;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+    .qr-suggest-item:hover { background: #FFE3DD; }
+    .qr-suggest-code { font-weight: 800; font-size: 0.8rem; color: #E62609; }
+    .qr-suggest-meta { font-size: 0.72rem; color: #5C0D0C; font-weight: 600; }
+    .qr-suggest-empty {
+        text-align: center;
+        font-size: 0.75rem;
+        color: #FFD2C8;
+        padding: 8px;
+        background: rgba(0,0,0,0.2);
+        border-radius: 8px;
     }
 </style>
 
@@ -105,26 +175,46 @@
 
         <div id="qr-reader-box"></div>
 
+        <div class="qr-cam-tools">
+            <button type="button" class="qr-cam-tool-btn" id="qr-switch-cam-btn" onclick="switchQrCamera()" style="display:none">
+                <i class="fas fa-camera-rotate"></i> Ganti Lensa
+            </button>
+            <label class="qr-cam-tool-btn" style="margin:0">
+                <i class="fas fa-image"></i> Foto / Galeri QR
+                <input type="file" id="qr-file-input" accept="image/*" capture="environment" style="display:none" onchange="scanQrFromFile(this)">
+            </label>
+        </div>
+
         <div id="qr-status-bar" class="qr-status-bar">
             <i class="fas fa-camera"></i> Menyiapkan kamera...
         </div>
 
-        <form class="qr-manual-form" onsubmit="submitManualQrCode(event)">
-            <input type="text" id="qr-manual-input" class="form-control" style="font-size:0.8rem"
-                   placeholder="Atau ketik kode: ORD-..." autocomplete="off">
-            <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap">
-                <i class="fas fa-arrow-right"></i> Buka
-            </button>
-        </form>
+        <div class="qr-manual-wrap">
+            <form class="qr-manual-form" onsubmit="submitManualQrCode(event)">
+                <input type="text" id="qr-manual-input" class="form-control" style="font-size:0.8rem"
+                       placeholder="Ketik 3 karakter terakhir (mis. 001)..." autocomplete="off"
+                       oninput="onManualCodeInput(this.value)">
+                <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap">
+                    <i class="fas fa-arrow-right"></i> Buka
+                </button>
+            </form>
+            <div class="qr-manual-hint">
+                <i class="fas fa-lightbulb"></i> Ketik minimal 3 angka/huruf terakhir no. pesanan untuk melihat pesanan menunggu konfirmasi.
+            </div>
+            <div id="qr-suggest-list" class="qr-suggest-list" style="display:none"></div>
+        </div>
     </div>
 </div>
 
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
     const QR_LOOKUP_URL = '{{ route('admin.orders.lookup') }}';
     let qrScannerInstance = null;
     let qrScannerRunning = false;
     let qrLookupBusy = false;
+    let qrCamerasList = [];
+    let qrCameraIndex = 0;
+    let qrSuggestTimer = null;
 
     function setQrStatus(msg, state = '') {
         const bar = document.getElementById('qr-status-bar');
@@ -138,6 +228,10 @@
         if (!modal) return;
         modal.classList.add('open');
         qrLookupBusy = false;
+        const input = document.getElementById('qr-manual-input');
+        const list = document.getElementById('qr-suggest-list');
+        if (input) input.value = '';
+        if (list) { list.innerHTML = ''; list.style.display = 'none'; }
         setQrStatus('<i class="fas fa-camera"></i> Mengaktifkan kamera belakang...');
         startQrCamera();
     }
@@ -159,37 +253,157 @@
         qrLookupBusy = false;
     }
 
+    function pickPreferredCameraIndex(cameras) {
+        if (!cameras || cameras.length === 0) return 0;
+        // Prioritaskan kamera belakang utama (hindari ultra-wide / macro jika ada label)
+        const backCams = cameras
+            .map((c, idx) => ({ c, idx, label: (c.label || '').toLowerCase() }))
+            .filter(x => x.label.includes('back') || x.label.includes('rear') || x.label.includes('environment'));
+        if (backCams.length > 0) {
+            const mainBack = backCams.find(x => !x.label.includes('ultra') && !x.label.includes('wide') && !x.label.includes('0.5') && !x.label.includes('macro'));
+            return (mainBack || backCams[0]).idx;
+        }
+        return cameras.length - 1;
+    }
+
+    function createScannerInstance() {
+        if (qrScannerInstance) return qrScannerInstance;
+        const opts = { verbose: false };
+        if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
+            opts.formatsToSupport = [Html5QrcodeSupportedFormats.QR_CODE];
+        }
+        opts.experimentalFeatures = { useBarCodeDetectorIfSupported: true };
+        qrScannerInstance = new Html5Qrcode('qr-reader-box', opts);
+        return qrScannerInstance;
+    }
+
+    function startWithTarget(cameraIdOrConfig) {
+        const scanner = createScannerInstance();
+        const scanConfig = {
+            fps: 12,
+            qrbox: function(viewfinderWidth, viewfinderHeight) {
+                const size = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72);
+                const clamped = Math.max(170, Math.min(260, size));
+                return { width: clamped, height: clamped };
+            },
+            aspectRatio: 1.0,
+        };
+
+        return scanner.start(
+            cameraIdOrConfig,
+            scanConfig,
+            (decodedText) => {
+                if (qrLookupBusy) return;
+                qrLookupBusy = true;
+                handleQrLookup(decodedText, true);
+            },
+            () => {}
+        ).then(() => {
+            qrScannerRunning = true;
+            setQrStatus('<i class="fas fa-qrcode"></i> Arahkan kamera ke QR pesanan customer');
+        });
+    }
+
     function startQrCamera() {
         if (typeof Html5Qrcode === 'undefined') {
-            setQrStatus('<i class="fas fa-exclamation-triangle"></i> Pustaka scanner belum termuat. Ketik kode pesanan di bawah.', 'error');
+            setQrStatus('<i class="fas fa-exclamation-triangle"></i> Pustaka scanner belum termuat. Gunakan Foto QR atau ketik 3 digit terakhir di bawah.', 'error');
             return;
         }
 
-        if (!qrScannerInstance) {
-            qrScannerInstance = new Html5Qrcode('qr-reader-box');
-        }
+        createScannerInstance();
 
         stopQrCamera().then(() => {
-            qrScannerInstance.start(
-                { facingMode: 'environment' },
-                { fps: 10, qrbox: { width: 220, height: 220 } },
-                (decodedText) => {
-                    if (qrLookupBusy) return;
-                    qrLookupBusy = true;
-                    handleQrLookup(decodedText, true);
-                },
-                () => {}
-            ).then(() => {
-                qrScannerRunning = true;
-                setQrStatus('<i class="fas fa-qrcode"></i> Arahkan kamera ke QR pesanan customer');
-            }).catch((err) => {
+            Html5Qrcode.getCameras().then(cameras => {
+                qrCamerasList = cameras || [];
+                const switchBtn = document.getElementById('qr-switch-cam-btn');
+                if (switchBtn) switchBtn.style.display = qrCamerasList.length > 1 ? 'inline-flex' : 'none';
+
+                if (qrCamerasList.length > 0) {
+                    qrCameraIndex = pickPreferredCameraIndex(qrCamerasList);
+                    return startWithTarget(qrCamerasList[qrCameraIndex].id);
+                }
+                return startWithTarget({ facingMode: 'environment' });
+            }).catch(() => {
+                return startWithTarget({ facingMode: 'environment' });
+            }).catch(() => {
                 qrScannerRunning = false;
                 const hint = location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1'
-                    ? 'Akses kamera di HP membutuhkan HTTPS. Gunakan input kode di bawah.'
-                    : 'Izin kamera ditolak atau kamera tidak tersedia. Gunakan input kode di bawah.';
+                    ? 'Kamera live butuh HTTPS. Gunakan tombol Foto QR atau ketik 3 digit terakhir.'
+                    : 'Kamera live gagal dibuka. Coba tombol Foto / Galeri QR atau ketik 3 digit terakhir.';
                 setQrStatus('<i class="fas fa-video-slash"></i> ' + hint, 'error');
             });
         });
+    }
+
+    function switchQrCamera() {
+        if (!qrCamerasList || qrCamerasList.length < 2) return;
+        qrCameraIndex = (qrCameraIndex + 1) % qrCamerasList.length;
+        setQrStatus('<i class="fas fa-camera-rotate"></i> Mengganti kamera...');
+        stopQrCamera().then(() => startWithTarget(qrCamerasList[qrCameraIndex].id))
+            .catch(() => setQrStatus('<i class="fas fa-exclamation-triangle"></i> Gagal mengganti kamera.', 'error'));
+    }
+
+    function scanQrFromFile(inputEl) {
+        if (!inputEl.files || !inputEl.files[0]) return;
+        const file = inputEl.files[0];
+        inputEl.value = '';
+        if (typeof Html5Qrcode === 'undefined') {
+            setQrStatus('<i class="fas fa-exclamation-triangle"></i> Scanner belum siap.', 'error');
+            return;
+        }
+        setQrStatus('<i class="fas fa-spinner fa-spin"></i> Membaca QR dari foto...');
+        stopQrCamera().then(() => {
+            const scanner = createScannerInstance();
+            return scanner.scanFile(file, false);
+        }).then(decodedText => {
+            handleQrLookup(decodedText, false);
+        }).catch(() => {
+            setQrStatus('<i class="fas fa-exclamation-circle"></i> QR tidak terbaca dari foto. Pastikan QR jelas & tidak silau.', 'error');
+        });
+    }
+
+    function onManualCodeInput(val) {
+        const trimmed = (val || '').trim();
+        const list = document.getElementById('qr-suggest-list');
+        if (!list) return;
+
+        if (qrSuggestTimer) clearTimeout(qrSuggestTimer);
+
+        if (trimmed.length < 3) {
+            list.innerHTML = '';
+            list.style.display = 'none';
+            return;
+        }
+
+        qrSuggestTimer = setTimeout(() => {
+            list.style.display = 'flex';
+            list.innerHTML = '<div class="qr-suggest-empty"><i class="fas fa-spinner fa-spin"></i> Mencari pesanan menunggu konfirmasi...</div>';
+
+            fetch(`${QR_LOOKUP_URL}?suggest=1&q=${encodeURIComponent(trimmed)}`, {
+                headers: { 'Accept': 'application/json' },
+            })
+            .then(r => r.json())
+            .then(data => {
+                const orders = data.orders || [];
+                if (orders.length === 0) {
+                    list.innerHTML = '<div class="qr-suggest-empty">Tidak ada pesanan menunggu konfirmasi yang cocok dengan "' + trimmed.replace(/</g, '&lt;') + '".</div>';
+                    return;
+                }
+                list.innerHTML = orders.map(o => `
+                    <a href="${o.redirect_url}" class="qr-suggest-item">
+                        <div>
+                            <div class="qr-suggest-code">${o.order_code}</div>
+                            <div class="qr-suggest-meta">${o.customer_name} &bull; ${o.table_label}</div>
+                            <div style="font-size:0.68rem;color:#7A4A42">${o.total} &bull; ${o.payment_label} &bull; ${o.created_at}</div>
+                        </div>
+                        <i class="fas fa-chevron-right" style="color:#E62609"></i>
+                    </a>
+                `).join('');
+            })
+            .catch(() => {
+                list.innerHTML = '<div class="qr-suggest-empty">Gagal memuat daftar pesanan.</div>';
+            });
+        }, 200);
     }
 
     function submitManualQrCode(e) {

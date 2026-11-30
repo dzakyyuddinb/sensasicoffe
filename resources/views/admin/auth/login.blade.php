@@ -73,13 +73,13 @@
         .form-group { margin-bottom: 1.05rem; }
         .form-label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 6px; }
         .input-wrap { position: relative; }
-        .input-wrap i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #FFD2C8; font-size: 0.85rem; }
+        .input-wrap > i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #FFD2C8; font-size: 0.85rem; pointer-events: none; }
         .form-control {
             width: 100%;
             background: #8F1805;
             border: 1.5px solid #F5705A;
             border-radius: 10px;
-            padding: 11px 40px 11px 40px;
+            padding: 11px 44px 11px 40px;
             color: #FFFFFF;
             font-family: inherit;
             font-size: 0.9rem;
@@ -88,9 +88,24 @@
         .form-control::placeholder { color: rgba(255,210,200,0.65); }
 
         .toggle-pw {
-            position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
-            color: #FFD2C8; cursor: pointer; background: none; border: none; padding: 0;
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #FFD2C8;
+            cursor: pointer;
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            padding: 0;
         }
+        .toggle-pw:hover { color: #FFFFFF; background: rgba(255,255,255,0.1); }
+        .toggle-pw i { position: static; transform: none; font-size: 0.9rem; }
 
         .remember-row { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-bottom: 1.1rem; }
         .remember-row input { accent-color: #5C0D0C; width: 16px; height: 16px; }
@@ -238,10 +253,15 @@
                     </div>
                 </div>
 
-                <label class="remember-row">
-                    <input type="checkbox" name="remember">
-                    <span>Ingat saya</span>
-                </label>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.1rem">
+                    <label class="remember-row" style="margin-bottom:0">
+                        <input type="checkbox" name="remember">
+                        <span>Ingat saya</span>
+                    </label>
+                    <a href="{{ route('password.request') }}" style="font-size:0.8rem;color:#FFE3DD;font-weight:700;text-decoration:underline">
+                        Lupa password?
+                    </a>
+                </div>
 
                 <button type="submit" class="login-btn">
                     <i class="fas fa-sign-in-alt"></i>

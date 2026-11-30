@@ -146,6 +146,11 @@ class CheckoutController extends Controller
             $split = count($orders) > 1;
 
             if ($isCash) {
+                $fcm = app(\App\Services\FcmService::class);
+                foreach ($orders as $o) {
+                    $fcm->notifyNewOrder($o);
+                }
+
                 if ($split) {
                     return redirect()->route('customer.orders.index')
                         ->with('success', 'Pesanan makanan & minuman dibuat terpisah. Tunjukkan kode pesanan ke kasir lalu bayar tunai.');

@@ -143,6 +143,7 @@ class Order extends Model
     public function markPaidOnline(string $transactionId, $response): void
     {
         $wasCancelled = $this->status === 'cancelled';
+        $wasQueued = $this->queued_at !== null;
 
         $this->update([
             'payment_status'          => 'paid',
@@ -157,6 +158,10 @@ class Order extends Model
         if ($wasCancelled && !$this->stock_deducted) {
             $this->load('items');
             $this->deductStock();
+        }
+
+        if (!$wasQueued) {
+            app(\App\Services\FcmService::class)->notifyNewOrder($this);
         }
     }
 

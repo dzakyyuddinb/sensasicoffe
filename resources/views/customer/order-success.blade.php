@@ -161,7 +161,7 @@
                         <i class="fas fa-qrcode"></i> Tunjukkan kode <strong>{{ $order->order_code }}</strong> atau QR ini ke kasir untuk diproses dan melakukan pembayaran tunai.
                     </div>
                     <div id="order-qr" data-code="{{ $order->order_code }}"
-                         style="display:inline-block;background:#fff;padding:8px;border-radius:8px"></div>
+                         style="display:inline-block;background:#ffffff;padding:14px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.25)"></div>
                 </div>
             @endif
 
@@ -259,7 +259,14 @@
 <script>
     const qrEl = document.getElementById('order-qr');
     if (qrEl && window.QRCode) {
-        new QRCode(qrEl, { text: qrEl.dataset.code, width: 150, height: 150, colorDark: '#5C0D0C', colorLight: '#ffffff' });
+        new QRCode(qrEl, {
+            text: qrEl.dataset.code,
+            width: 180,
+            height: 180,
+            colorDark: '#000000',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+        });
     }
 
     // Pantau jika kasir menerima pembayaran tunai saat pelanggan masih di halaman ini

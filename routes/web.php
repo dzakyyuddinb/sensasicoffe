@@ -11,7 +11,9 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\CashierController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\FcmController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\PasswordResetController;
 use App\Http\Controllers\Admin\MenuController as AdminMenuController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\SettingController;
@@ -72,6 +74,19 @@ Route::post('/midtrans/notification', [PaymentController::class, 'notification']
     ->name('midtrans.notification')
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
+// Firebase Cloud Messaging Service Worker (dinamis membaca config Firebase dari .env / Secrets)
+Route::get('/firebase-messaging-sw.js', [FcmController::class, 'serviceWorker'])->name('firebase.sw');
+
+// Reset Password via Email (Admin & Kasir)
+Route::get('/admin/forgot-password', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
+Route::post('/admin/forgot-password', [PasswordResetController::class, 'sendResetLink'])
+    ->middleware('throttle:5,1')
+    ->name('password.email');
+Route::get('/admin/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
+Route::post('/admin/reset-password', [PasswordResetController::class, 'resetPassword'])
+    ->middleware('throttle:5,1')
+    ->name('password.update');
+
 // ============================================================
 // PANEL ADMIN & KASIR
 // ============================================================
@@ -97,6 +112,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // ====================================================
         Route::middleware('role:kasir')->group(function () {
             Route::get('/poll-orders', [DashboardController::class, 'pollOrders'])->name('poll.orders');
+            Route::post('/fcm-token', [FcmController::class, 'storeToken'])->name('fcm.store');
+            Route::delete('/fcm-token', [FcmController::class, 'destroyToken'])->name('fcm.destroy');
 
             Route::prefix('orders')->name('orders.')->group(function () {
                 Route::get('/', [OrderController::class, 'index'])->name('index');

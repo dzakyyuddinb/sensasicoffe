@@ -443,7 +443,7 @@
         @if(!$order->isPaid() && $order->payment_method === 'cash')
             <div id="cash-qr-box" style="background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.25);border-radius:10px;padding:10px;font-size:0.75rem;margin-top:8px;text-align:center">
                 <div style="margin-bottom:8px"><i class="fas fa-lightbulb"></i> Tunjukkan kode <strong>{{ $order->order_code }}</strong> atau QR ini kepada kasir untuk diproses lalu bayar tunai.</div>
-                <div id="order-qr" data-code="{{ $order->order_code }}" style="display:inline-block;background:#fff;padding:8px;border-radius:8px"></div>
+                <div id="order-qr" data-code="{{ $order->order_code }}" style="display:inline-block;background:#ffffff;padding:14px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.25)"></div>
             </div>
         @endif
     </div>
@@ -566,7 +566,14 @@
 <script>
     const qrEl = document.getElementById('order-qr');
     if (qrEl && window.QRCode) {
-        new QRCode(qrEl, { text: qrEl.dataset.code, width: 150, height: 150, colorDark: '#5C0D0C', colorLight: '#ffffff' });
+        new QRCode(qrEl, {
+            text: qrEl.dataset.code,
+            width: 180,
+            height: 180,
+            colorDark: '#000000',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+        });
     }
 </script>
 @endpush

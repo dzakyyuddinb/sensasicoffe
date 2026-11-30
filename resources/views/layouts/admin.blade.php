@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#E62609">
+    <link rel="manifest" href="/manifest.json">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Admin') | Sensasi Coffe</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -416,7 +417,7 @@
             animation: adminToastSlide 0.25s ease;
         }
         @keyframes adminToastSlide {
-            from { opacity: 0; transform: translate(-50%, -10px); }
+            from { opacity: 0; transform: translate(-50%, -26px); }
             to   { opacity: 1; transform: translate(-50%, 0); }
         }
 
@@ -438,6 +439,25 @@
             text-align: center;
         }
         .audio-unlock-banner:hover { background: #92400E; }
+
+        .fcm-enable-banner {
+            width: 100%;
+            background: #1D4ED8;
+            color: #FFFFFF;
+            border: none;
+            border-bottom: 1.5px solid #1E40AF;
+            padding: 8px 14px;
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            cursor: pointer;
+            text-align: center;
+        }
+        .fcm-enable-banner:hover { background: #1E40AF; }
 
         .top-btn.sound-active {
             background: #15803D;
@@ -485,10 +505,17 @@
         </header>
 
         @if(auth()->user()->isKasir())
+            <audio id="kasir-bell-audio" src="/sounds/order-bell.wav" preload="auto" playsinline style="display:none"></audio>
             <button type="button" id="audio-unlock-banner" class="audio-unlock-banner" onclick="testNotifSound()">
                 <i class="fas fa-volume-mute"></i>
                 <span>Suara notifikasi belum aktif — ketuk di sini untuk mengaktifkan</span>
             </button>
+            @if(\App\Services\FcmService::isWebPushConfigured())
+                <button type="button" id="fcm-enable-banner" class="fcm-enable-banner" onclick="enablePushNotifications()">
+                    <i class="fas fa-bell"></i>
+                    <span>Aktifkan Push Notifikasi HP (tetap bunyi saat layar mati)</span>
+                </button>
+            @endif
         @endif
 
         <!-- Subheader -->
@@ -582,91 +609,130 @@
         let sinceTs = null;
         const seenOrderIds = new Set();
         let notifAudioCtx = null;
+        let bellUnlocked = false;
         const originalDocTitle = document.title;
         let titleBlinkTimer = null;
 
-        function getNotifAudioContext() {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return null;
-            if (!notifAudioCtx) {
-                notifAudioCtx = new AudioCtx();
-            }
-            return notifAudioCtx;
+        function getBellAudio() {
+            return document.getElementById('kasir-bell-audio');
         }
 
         function updateAudioStatusUI() {
             const banner = document.getElementById('audio-unlock-banner');
             const btn = document.getElementById('sound-test-btn');
             const icon = document.getElementById('sound-test-icon');
-            const isRunning = notifAudioCtx && notifAudioCtx.state === 'running';
-            if (banner) banner.style.display = isRunning ? 'none' : 'flex';
-            if (btn) btn.classList.toggle('sound-active', !!isRunning);
-            if (icon) icon.className = isRunning ? 'fas fa-volume-up' : 'fas fa-volume-mute';
+            if (banner) banner.style.display = bellUnlocked ? 'none' : 'flex';
+            if (btn) btn.classList.toggle('sound-active', bellUnlocked);
+            if (icon) icon.className = bellUnlocked ? 'fas fa-volume-up' : 'fas fa-volume-mute';
         }
 
-        function unlockNotifAudio() {
+        function playWebAudioFallbackSync() {
             try {
-                const ctx = getNotifAudioContext();
-                if (!ctx) return Promise.resolve(false);
-                if (ctx.state === 'suspended') {
-                    return ctx.resume().then(() => {
-                        updateAudioStatusUI();
-                        return ctx.state === 'running';
-                    }).catch(() => {
-                        updateAudioStatusUI();
-                        return false;
-                    });
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return false;
+                if (!notifAudioCtx) notifAudioCtx = new AudioCtx();
+                if (notifAudioCtx.state === 'suspended') {
+                    notifAudioCtx.resume().catch(() => {});
                 }
-                updateAudioStatusUI();
-                return Promise.resolve(ctx.state === 'running');
+                const ctx = notifAudioCtx;
+                const notes = [
+                    [0.00, 0.25, 1046.5],
+                    [0.14, 0.28, 1318.5],
+                    [0.48, 0.25, 1046.5],
+                    [0.62, 0.35, 1568.0],
+                ];
+                notes.forEach(([offset, dur, freq]) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + offset);
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + offset);
+                    gain.gain.linearRampToValueAtTime(0.55, ctx.currentTime + offset + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + offset);
+                    osc.stop(ctx.currentTime + offset + dur + 0.02);
+                });
+                return true;
             } catch (e) {
-                return Promise.resolve(false);
+                return false;
             }
         }
 
-        function playTone(ctx, freq, startOffset, duration, volume = 0.32, wave = 'triangle') {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = wave;
-            osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
-            gain.gain.setValueAtTime(0.0001, ctx.currentTime + startOffset);
-            gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + startOffset + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + startOffset + duration);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + startOffset);
-            osc.stop(ctx.currentTime + startOffset + duration + 0.02);
-        }
-
-        function playBeep() {
-            unlockNotifAudio().then(ready => {
-                if (!ready || !notifAudioCtx) {
-                    updateAudioStatusUI();
-                    return;
-                }
+        /**
+         * Putar suara bel WAV secara SINKRON (wajib untuk browser HP Android & iOS).
+         */
+        function playBeep(isUserGesture = false) {
+            const audio = getBellAudio();
+            if (audio) {
                 try {
-                    // Double doorbell chime (C6 -> E6 -> G6, diulang 2x agar jelas terdengar di kasir)
-                    [0, 0.45].forEach(base => {
-                        playTone(notifAudioCtx, 1046.5, base + 0.00, 0.16, 0.36, 'triangle');
-                        playTone(notifAudioCtx, 1318.5, base + 0.12, 0.16, 0.36, 'triangle');
-                        playTone(notifAudioCtx, 1568.0, base + 0.24, 0.24, 0.40, 'sine');
-                    });
-                } catch (e) {}
-            });
+                    audio.muted = false;
+                    audio.volume = 1.0;
+                    audio.currentTime = 0;
+                    const playPromise = audio.play();
+                    if (playPromise && typeof playPromise.then === 'function') {
+                        playPromise.then(() => {
+                            bellUnlocked = true;
+                            updateAudioStatusUI();
+                        }).catch(() => {
+                            // Jika browser memblokir <audio>, coba fallback Web Audio
+                            if (isUserGesture) {
+                                const ok = playWebAudioFallbackSync();
+                                if (ok) {
+                                    bellUnlocked = true;
+                                    updateAudioStatusUI();
+                                }
+                            } else {
+                                bellUnlocked = false;
+                                updateAudioStatusUI();
+                            }
+                        });
+                    } else {
+                        bellUnlocked = true;
+                        updateAudioStatusUI();
+                    }
+                } catch (e) {
+                    playWebAudioFallbackSync();
+                }
+            } else {
+                playWebAudioFallbackSync();
+            }
+
             if (navigator.vibrate) {
                 try { navigator.vibrate([220, 100, 220, 100, 300]); } catch (e) {}
             }
         }
 
         function testNotifSound() {
-            unlockNotifAudio().then(ready => {
-                playBeep();
-                if (ready) {
-                    showAdminToast('Suara notifikasi kasir aktif!', 'success');
-                } else {
-                    showAdminToast('Browser memblokir audio. Pastikan volume HP/laptop tidak senyap.', 'warning');
+            // Dipanggil langsung & sinkron dari event onclick tombol speaker / banner
+            playBeep(true);
+            showAdminToast('Tes suara notifikasi kasir berbunyi!', 'success');
+        }
+
+        // Prime <audio> diam-diam pada sentuhan pertama layar agar bunyi otomatis saat pesanan masuk
+        function primeAudioOnFirstInteraction() {
+            stopTitleBlink();
+            if (bellUnlocked) return;
+            const audio = getBellAudio();
+            if (!audio) return;
+            try {
+                audio.muted = true;
+                const p = audio.play();
+                if (p && typeof p.then === 'function') {
+                    p.then(() => {
+                        audio.pause();
+                        audio.currentTime = 0;
+                        audio.muted = false;
+                        bellUnlocked = true;
+                        updateAudioStatusUI();
+                    }).catch(() => {
+                        audio.muted = false;
+                    });
                 }
-            });
+            } catch (e) {
+                audio.muted = false;
+            }
         }
 
         function startTitleBlink(count) {
@@ -686,16 +752,10 @@
             }
         }
 
-        // Otomatis buka kunci audio saat kasir menyentuh/klik layar pertama kali
         ['click', 'touchstart', 'keydown'].forEach(evt => {
-            document.addEventListener(evt, () => {
-                unlockNotifAudio();
-                stopTitleBlink();
-            }, { passive: true });
+            document.addEventListener(evt, primeAudioOnFirstInteraction, { passive: true });
         });
 
-        // Cek status audio awal
-        getNotifAudioContext();
         updateAudioStatusUI();
 
         function pollNewOrders() {
@@ -717,9 +777,9 @@
                     }
 
                     if (data.new_orders && data.new_orders.length > 0) {
-                        const freshOrders = data.new_orders.filter(o => !seenOrderIds.has(o.id));
+                        const freshOrders = data.new_orders.filter(o => !seenOrderIds.has(String(o.id)));
                         freshOrders.forEach(order => {
-                            seenOrderIds.add(order.id);
+                            seenOrderIds.add(String(order.id));
                             showAdminToast(
                                 `Pesanan baru: ${order.customer_name} (Meja ${order.table_number}) - ${order.payment}`,
                                 'success',
@@ -727,7 +787,7 @@
                             );
                         });
                         if (freshOrders.length > 0) {
-                            playBeep();
+                            playBeep(false);
                             startTitleBlink(data.pending_count || freshOrders.length);
                         }
                     }
@@ -739,6 +799,107 @@
         pollNewOrders();
         setInterval(pollNewOrders, 5000);
     </script>
+
+    @if(\App\Services\FcmService::isWebPushConfigured())
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+    <script>
+        const FCM_CONFIG = {
+            apiKey: @json(config('firebase.api_key')),
+            authDomain: @json(config('firebase.auth_domain')),
+            projectId: @json(config('firebase.project_id')),
+            storageBucket: @json(config('firebase.storage_bucket')),
+            messagingSenderId: @json(config('firebase.messaging_sender_id')),
+            appId: @json(config('firebase.app_id')),
+        };
+        const FCM_VAPID_KEY = @json(config('firebase.vapid_key'));
+        const FCM_STORE_URL = '{{ route('admin.fcm.store') }}';
+        let fcmMessaging = null;
+
+        function initFirebaseClient() {
+            if (!('Notification' in window) || !('serviceWorker' in navigator)) return;
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(FCM_CONFIG);
+                }
+                fcmMessaging = firebase.messaging();
+
+                fcmMessaging.onMessage((payload) => {
+                    const orderId = payload.data?.order_id ? String(payload.data.order_id) : null;
+                    if (orderId && seenOrderIds.has(orderId)) return;
+                    if (orderId) seenOrderIds.add(orderId);
+
+                    const title = payload.notification?.title || 'Pesanan Baru';
+                    const body = payload.notification?.body || 'Ada pesanan baru masuk.';
+                    const url = payload.data?.url || '{{ route('admin.orders.index') }}';
+                    showAdminToast(`${title}: ${body}`, 'success', url);
+                    playBeep(false);
+                    startTitleBlink(1);
+                });
+
+                const banner = document.getElementById('fcm-enable-banner');
+                if (Notification.permission === 'granted') {
+                    if (banner) banner.style.display = 'none';
+                    registerFcmToken(false);
+                } else if (Notification.permission === 'default') {
+                    if (banner) banner.style.display = 'flex';
+                }
+            } catch (e) {
+                console.warn('FCM init skipped:', e);
+            }
+        }
+
+        async function registerFcmToken(showFeedback = false) {
+            if (!fcmMessaging) return;
+            try {
+                const swReg = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' });
+                const token = await fcmMessaging.getToken({
+                    vapidKey: FCM_VAPID_KEY,
+                    serviceWorkerRegistration: swReg,
+                });
+                if (token) {
+                    await fetch(FCM_STORE_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': CSRF_TOKEN,
+                            'Accept': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            token: token,
+                            device_label: navigator.userAgent.slice(0, 140),
+                        }),
+                    });
+                    const banner = document.getElementById('fcm-enable-banner');
+                    if (banner) banner.style.display = 'none';
+                    if (showFeedback) {
+                        showAdminToast('Push Notifikasi HP aktif! Kasir akan tetap dapat notif meski layar mati.', 'success');
+                    }
+                }
+            } catch (err) {
+                if (showFeedback) {
+                    showAdminToast('Gagal mengaktifkan Push Notifikasi. Pastikan pakai HTTPS & izinkan notifikasi browser.', 'warning');
+                }
+            }
+        }
+
+        async function enablePushNotifications() {
+            if (!('Notification' in window)) {
+                showAdminToast('Browser HP ini belum mendukung Web Push Notification.', 'warning');
+                return;
+            }
+            playBeep(true);
+            const perm = await Notification.requestPermission();
+            if (perm === 'granted') {
+                await registerFcmToken(true);
+            } else {
+                showAdminToast('Izin notifikasi ditolak. Aktifkan izin notifikasi di pengaturan browser HP.', 'error');
+            }
+        }
+
+        initFirebaseClient();
+    </script>
+    @endif
     @endif
     @stack('scripts')
 </body>

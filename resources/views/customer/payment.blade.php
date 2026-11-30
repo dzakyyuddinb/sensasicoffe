@@ -4,129 +4,82 @@
 
 @push('styles')
 <style>
-    .payment-page { width: 100%; padding: 1rem 0.85rem; }
+    .payment-page { width: 100%; padding: 1.1rem 0.85rem; }
 
     .payment-card {
         background: var(--bg-card);
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        padding: 1.15rem;
+        padding: 1.25rem;
         text-align: center;
         margin-bottom: 1rem;
     }
 
-    .payment-icon { font-size: 2.4rem; margin-bottom: 0.4rem; color: var(--primary-light); }
-    .payment-title { font-size: 1.25rem; font-weight: 800; margin-bottom: 0.25rem; }
-    .payment-subtitle { color: var(--text-muted); font-size: 0.82rem; margin-bottom: 0.85rem; }
-    .order-code { font-size: 0.82rem; color: var(--text-muted); }
-    .order-code strong { color: var(--primary-light); font-size: 0.95rem; }
+    .payment-icon { font-size: 3rem; margin-bottom: 0.75rem; color: var(--primary-light); }
+    .payment-title { font-size: 1.35rem; font-weight: 800; margin-bottom: 0.35rem; }
+    .payment-subtitle { color: var(--text-muted); font-size: 0.84rem; margin-bottom: 1rem; }
+    .order-code { font-size: 0.85rem; color: var(--text-muted); }
+    .order-code strong { color: var(--primary-light); font-size: 0.98rem; }
 
     .amount-display {
         background: var(--bg-card2);
         border: 1px solid var(--border);
         border-radius: var(--radius-sm);
-        padding: 0.75rem 1rem;
-        margin: 0.85rem 0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
+        padding: 0.95rem 1.25rem;
+        margin: 1rem 0;
     }
-    .amount-label { font-size: 0.8rem; color: var(--text-muted); }
-    .amount-value { font-size: 1.35rem; font-weight: 800; color: var(--primary-light); }
-
-    .snap-embed-wrap {
-        width: 100%;
-        min-height: 460px;
-        border-radius: 12px;
-        overflow: hidden;
-        background: #FFFFFF;
-        margin: 0.75rem 0 0.5rem;
-        position: relative;
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-        text-align: left;
-    }
-    .snap-embed-wrap iframe {
-        width: 100% !important;
-        min-height: 480px !important;
-        border: 0 !important;
-        display: block;
-    }
-    .snap-loading {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        color: #5C0D0C;
-        font-size: 0.85rem;
-        font-weight: 700;
-        background: #FFFFFF;
-        z-index: 2;
-    }
-    .snap-spinner {
-        width: 34px;
-        height: 34px;
-        border: 3.5px solid #FFE3DD;
-        border-top-color: #E62609;
-        border-radius: 50%;
-        animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    .amount-label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 3px; }
+    .amount-value { font-size: 1.85rem; font-weight: 800; color: var(--primary-light); }
 
     .pay-btn {
         background: var(--primary);
         color: #fff;
-        border: none;
+        border: 1.5px solid rgba(255, 227, 221, 0.35);
         border-radius: var(--radius-sm);
-        padding: 12px 20px;
+        padding: 14px 24px;
         font-family: inherit;
         font-weight: 800;
-        font-size: 0.9rem;
+        font-size: 0.98rem;
         cursor: pointer;
         transition: all 0.2s;
         display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         width: 100%;
         justify-content: center;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
     }
     .pay-btn:hover { background: var(--primary-dark); transform: translateY(-1px); }
 
-    .fallback-actions {
-        display: flex;
-        gap: 8px;
+    .check-btn {
         margin-top: 0.65rem;
-    }
-    .fallback-btn {
-        flex: 1;
+        width: 100%;
         background: var(--bg-card2);
         color: #FFFFFF;
         border: 1px solid rgba(255, 227, 221, 0.35);
         border-radius: var(--radius-sm);
-        padding: 9px 10px;
+        padding: 10px 16px;
         font-family: inherit;
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         font-weight: 700;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 7px;
     }
-    .fallback-btn:hover { background: var(--primary); border-color: #FFE3DD; }
+    .check-btn:hover { background: var(--primary); }
 
     .cash-info {
-        background: rgba(34,197,94,0.08);
-        border: 1px solid rgba(34,197,94,0.2);
+        background: rgba(21, 128, 61, 0.2);
+        border: 1px solid #4ADE80;
         border-radius: var(--radius-sm);
-        padding: 1.25rem;
-        margin-top: 1.25rem;
+        padding: 1.15rem;
+        margin-top: 1rem;
     }
 
     .order-details { text-align: left; }
-    .detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.85rem; }
+    .detail-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.86rem; }
     .detail-row:last-child { border-bottom: none; }
     .detail-label { color: var(--text-muted); }
     .detail-value { font-weight: 600; }
@@ -138,11 +91,11 @@
         justify-content: center;
         gap: 6px;
         color: var(--text-muted);
-        font-size: 0.8rem;
-        margin-top: 0.75rem;
+        font-size: 0.82rem;
+        margin-top: 0.85rem;
     }
     .pulse-dot {
-        width: 7px; height: 7px;
+        width: 8px; height: 8px;
         background: #FFFFFF;
         border-radius: 50%;
         animation: pulse 1.4s ease-in-out infinite;
@@ -173,20 +126,20 @@
                 Kode Pesanan: <strong>{{ $order->order_code }}</strong>
             </div>
 
-            <div class="cash-info" style="margin-top:1rem">
-                <p style="font-weight:600;margin-bottom:6px;color:var(--success)"><i class="fas fa-info-circle"></i> Instruksi</p>
-                <p style="font-size:0.875rem;color:var(--text-muted)">Tunjukkan kode pesanan <strong style="color:var(--primary-light)">{{ $order->order_code }}</strong> ke kasir saat membayar. Pesanan Anda sedang disiapkan!</p>
+            <div class="cash-info">
+                <p style="font-weight:700;margin-bottom:6px;color:#FFFFFF"><i class="fas fa-info-circle"></i> Instruksi</p>
+                <p style="font-size:0.86rem;color:#FFE3DD">Tunjukkan kode pesanan <strong style="color:#FFFFFF">{{ $order->order_code }}</strong> ke kasir saat membayar. Pesanan Anda sedang disiapkan!</p>
             </div>
 
-            <a href="{{ route('customer.order.success', $order->order_code) }}" class="pay-btn" style="margin-top:1.25rem;text-decoration:none">
+            <a href="{{ route('customer.order.success', $order->order_code) }}" class="pay-btn" style="margin-top:1.15rem;text-decoration:none">
                 <i class="fas fa-check"></i> Lihat Status Pesanan
             </a>
         </div>
     @else
         <div class="payment-card">
             <div class="payment-icon"><i class="fas fa-qrcode"></i></div>
-            <h1 class="payment-title">Pembayaran QRIS</h1>
-            <p class="payment-subtitle">Scan QRIS di bawah dengan aplikasi e-wallet atau m-banking Anda</p>
+            <h1 class="payment-title">Selesaikan Pembayaran</h1>
+            <p class="payment-subtitle">Klik tombol di bawah untuk menampilkan kode QRIS Midtrans</p>
 
             <div class="order-code">
                 Order: <strong>{{ $order->order_code }}</strong>
@@ -205,36 +158,27 @@
                 <div class="amount-value">{{ $order->formatted_total }}</div>
             </div>
 
-            <!-- QRIS Midtrans Snap Embed (tampil langsung di halaman) -->
-            <div class="snap-embed-wrap">
-                <div class="snap-loading" id="snap-loading">
-                    <div class="snap-spinner"></div>
-                    <span>Memuat kode QRIS...</span>
-                </div>
-                <div id="snap-container"></div>
-            </div>
+            <button id="pay-btn" class="pay-btn" onclick="openMidtransPayment()">
+                <i class="fas fa-qrcode"></i>
+                Bayar Sekarang via QRIS
+            </button>
 
-            <div class="waiting-indicator" id="waiting-indicator">
-                <div class="pulse-dot"></div>
-                <div class="pulse-dot"></div>
-                <div class="pulse-dot"></div>
-                <span>Menunggu pembayaran QRIS terkonfirmasi...</span>
-            </div>
+            <button type="button" class="check-btn" onclick="checkStatusOnce(true)">
+                <i class="fas fa-sync-alt"></i> Cek Status Pembayaran
+            </button>
 
-            <div class="fallback-actions" id="fallback-actions">
-                <button type="button" class="fallback-btn" onclick="checkStatusOnce(true)">
-                    <i class="fas fa-sync-alt"></i> Cek Status Bayar
-                </button>
-                <button type="button" class="fallback-btn" onclick="embedMidtransQris(true)">
-                    <i class="fas fa-qrcode"></i> Muat Ulang QRIS
-                </button>
+            <div class="waiting-indicator" id="waiting-indicator" style="display:none">
+                <div class="pulse-dot"></div>
+                <div class="pulse-dot"></div>
+                <div class="pulse-dot"></div>
+                <span>Menunggu konfirmasi pembayaran...</span>
             </div>
         </div>
 
         <!-- Order Details -->
         <div class="payment-card">
             <div class="order-details">
-                <div style="font-weight:700;margin-bottom:0.75rem">Detail Pesanan</div>
+                <div style="font-weight:700;margin-bottom:0.85rem">Detail Pesanan</div>
                 @foreach($order->items as $item)
                     <div class="detail-row">
                         <span class="detail-label">{{ $item->menu_name }} x{{ $item->quantity }}</span>
@@ -270,7 +214,6 @@
     const STATUS_URL = '{{ route('customer.payment.status', $order->order_code) }}';
     const DEADLINE_MS = {{ $order->paymentDeadline()->timestamp * 1000 }};
     let pollHandle = null;
-    let snapEmbedded = false;
 
     function updateCountdown() {
         const el = document.getElementById('countdown-timer');
@@ -280,7 +223,7 @@
         const s = String(diff % 60).padStart(2, '0');
         el.textContent = `${m}:${s}`;
         if (diff <= 0) {
-            checkStatusOnce();
+            checkStatusOnce(false);
         }
     }
     updateCountdown();
@@ -302,74 +245,40 @@
             });
     }
 
+    function openMidtransPayment() {
+        if (!window.snap || typeof window.snap.pay !== 'function') {
+            showToast('Gagal memuat Midtrans. Periksa koneksi internet Anda.', 'error');
+            return;
+        }
+        window.snap.pay(SNAP_TOKEN, {
+            uiMode: 'qr',
+            language: 'id',
+            onSuccess: function() {
+                document.getElementById('pay-btn').style.display = 'none';
+                document.getElementById('waiting-indicator').style.display = 'flex';
+                showToast('Pembayaran diterima! Mengalihkan...', 'success');
+                checkStatusOnce(false);
+                startPolling();
+            },
+            onPending: function() {
+                document.getElementById('waiting-indicator').style.display = 'flex';
+                startPolling();
+            },
+            onError: function() {
+                showToast('Pembayaran gagal. Silakan coba lagi.', 'error');
+            },
+            onClose: function() {
+                checkStatusOnce(false);
+            }
+        });
+    }
+
     function startPolling() {
         if (pollHandle) return;
         pollHandle = setInterval(() => checkStatusOnce(false), 4000);
     }
 
-    function embedMidtransQris(forceReload = false) {
-        const container = document.getElementById('snap-container');
-        const loader = document.getElementById('snap-loading');
-        if (!container) return;
-
-        if (!window.snap || typeof window.snap.embed !== 'function') {
-            if (loader) {
-                loader.innerHTML = '<i class="fas fa-exclamation-triangle" style="font-size:1.6rem;color:#991B1B"></i><span>Gagal memuat QRIS. Periksa koneksi internet Anda.</span>';
-            }
-            return;
-        }
-
-        if (forceReload) {
-            container.innerHTML = '';
-            snapEmbedded = false;
-            if (loader) loader.style.display = 'flex';
-        }
-        if (snapEmbedded) return;
-        snapEmbedded = true;
-
-        try {
-            window.snap.embed(SNAP_TOKEN, {
-                embedId: 'snap-container',
-                uiMode: 'qr',
-                language: 'id',
-                onSuccess: function() {
-                    showToast('Pembayaran berhasil! Mengalihkan ke status pesanan...', 'success');
-                    checkStatusOnce(false);
-                    startPolling();
-                },
-                onPending: function() {
-                    startPolling();
-                },
-                onError: function() {
-                    showToast('Terjadi kendala pada pembayaran. Silakan muat ulang QRIS.', 'error');
-                    if (loader) loader.style.display = 'none';
-                },
-                onClose: function() {
-                    checkStatusOnce(false);
-                }
-            });
-
-            // Sembunyikan spinner saat iframe Midtrans selesai dipasang
-            const observer = new MutationObserver(() => {
-                if (container.querySelector('iframe')) {
-                    if (loader) loader.style.display = 'none';
-                    observer.disconnect();
-                }
-            });
-            observer.observe(container, { childList: true, subtree: true });
-            setTimeout(() => { if (loader) loader.style.display = 'none'; }, 3500);
-        } catch (e) {
-            snapEmbedded = false;
-            if (loader) {
-                loader.innerHTML = '<i class="fas fa-exclamation-triangle" style="font-size:1.6rem;color:#991B1B"></i><span>Gagal menampilkan QRIS otomatis. Klik Muat Ulang QRIS.</span>';
-            }
-        }
-    }
-
-    window.addEventListener('load', function() {
-        embedMidtransQris(false);
-        startPolling();
-    });
+    startPolling();
 </script>
 @endif
 @endpush
