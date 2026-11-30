@@ -716,7 +716,8 @@ class CafeOrderTest extends TestCase
             \App\Notifications\ResetPasswordNotification::class,
             function ($notification) use (&$capturedToken) {
                 $capturedToken = $notification->token;
-                return !empty($capturedToken);
+                $rendered = (string) $notification->toMail($this->kasir)->render();
+                return !empty($capturedToken) && str_contains($rendered, 'Atur Ulang Password');
             }
         );
 

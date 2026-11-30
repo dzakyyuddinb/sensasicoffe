@@ -30,11 +30,10 @@ class ResetPasswordNotification extends Notification
 
         return (new MailMessage)
             ->subject('Reset Password Akun - Sensasi Coffe')
-            ->greeting('Halo, ' . ($notifiable->name ?? 'Pengguna') . '!')
-            ->line('Kami menerima permintaan untuk mengatur ulang password akun Sensasi Coffe Anda.')
-            ->action('Atur Ulang Password', $url)
-            ->line("Tautan reset password ini berlaku selama {$expire} menit.")
-            ->line('Jika Anda tidak merasa meminta reset password, abaikan email ini.')
-            ->salutation('Salam hangat, Tim Sensasi Coffe');
+            ->view('emails.reset-password', [
+                'name'   => $notifiable->name ?? 'Pengguna',
+                'url'    => $url,
+                'expire' => $expire,
+            ]);
     }
 }
