@@ -8,6 +8,8 @@ env:
   APP_ENV: "production"
   APP_DEBUG: "false"
   APP_URL: "https://sensasicoffe.wasmer.app"
+  APP_TIMEZONE: "Asia/Jakarta"
+  APP_LOCALE: "id"
   LOG_CHANNEL: "stderr"
   DB_CONNECTION: "mysql"
   SESSION_DRIVER: "database"

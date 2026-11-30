@@ -328,7 +328,7 @@
     @else
         @if($order->isAwaitingPayment())
             <div style="background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:10px 12px;margin-bottom:0.85rem;font-size:0.78rem;line-height:1.45">
-                <i class="fas fa-hourglass-half"></i> Pesanan belum masuk ke kasir. Selesaikan pembayaran sebelum <strong>{{ $order->paymentDeadline()->format('H:i') }}</strong>, jika tidak pesanan dibatalkan otomatis.
+                <i class="fas fa-hourglass-half"></i> Pesanan belum masuk ke kasir. Selesaikan pembayaran sebelum <strong>{{ $order->paymentDeadline()->format('H:i') }} WIB</strong>, jika tidak pesanan dibatalkan otomatis.
             </div>
         @endif
         <!-- Step Progress Timeline -->

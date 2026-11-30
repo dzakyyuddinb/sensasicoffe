@@ -148,7 +148,7 @@
 
             <div style="background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:8px 10px;margin-top:10px;font-size:0.78rem">
                 <i class="fas fa-hourglass-half"></i> Selesaikan pembayaran sebelum
-                <strong>{{ $order->paymentDeadline()->format('H:i') }}</strong>
+                <strong>{{ $order->paymentDeadline()->format('H:i') }} WIB</strong>
                 (<span id="countdown-timer">--:--</span>)
                 <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">Pesanan akan masuk ke kasir otomatis setelah pembayaran berhasil.</div>
             </div>
