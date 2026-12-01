@@ -144,32 +144,40 @@ class PaymentController extends Controller
     }
 
     /**
-     * Midtrans Webhook/Notification callback
+     * Midtrans Webhook / HTTP Notification callback.
+     * Memverifikasi langsung signature_key SHA-512 dari payload Midtrans
+     * tanpa memanggil Core API Transaction::status() agar tidak terkena HTTP 403.
      */
     public function notification(Request $request)
     {
         try {
-            $orderCode = $request->input('order_id');
-            $orderForKey = Order::where('order_code', $orderCode)->first();
-            if (!$orderForKey) {
-                return response()->json(['message' => 'Order not found'], 404);
+            $payload = $request->all();
+            $orderId = (string) ($payload['order_id'] ?? '');
+            $statusCode = (string) ($payload['status_code'] ?? '');
+            $grossAmount = (string) ($payload['gross_amount'] ?? '');
+            $incomingSignature = (string) ($payload['signature_key'] ?? '');
+            $transactionStatus = (string) ($payload['transaction_status'] ?? '');
+            $fraudStatus = (string) ($payload['fraud_status'] ?? 'accept');
+            $transactionId = (string) ($payload['transaction_id'] ?? '');
+
+            if ($orderId === '' || $incomingSignature === '') {
+                return response()->json(['message' => 'Invalid notification payload'], 400);
             }
-            $account = $this->useAccount($orderForKey->order_type ?? 'food');
-            $notification = new Notification();
 
-            $transactionStatus = $notification->transaction_status;
-            $orderId = $notification->order_id;
-            $fraudStatus = $notification->fraud_status ?? 'accept';
-            $transactionId = $notification->transaction_id;
-
-            // Validate signature
-            $signatureKey = hash('sha512',
-                $orderId . $notification->status_code . $notification->gross_amount . ($account['server_key'] ?? '')
-            );
-
-            if ($signatureKey !== $notification->signature_key) {
-                Log::warning('Midtrans invalid signature for order: ' . $orderId);
-                return response()->json(['message' => 'Invalid signature'], 403);
+            // Terima ping uji coba "Test Notification" dari Dashboard Midtrans
+            if (str_starts_with($orderId, 'payment_notif_test_')) {
+                $keys = array_filter(array_unique([
+                    config('midtrans.server_key'),
+                    config('midtrans.accounts.food.server_key'),
+                    config('midtrans.accounts.drink.server_key'),
+                ]));
+                foreach ($keys as $key) {
+                    $expected = hash('sha512', $orderId . $statusCode . $grossAmount . $key);
+                    if (hash_equals($expected, $incomingSignature)) {
+                        return response()->json(['message' => 'Test notification OK']);
+                    }
+                }
+                return response()->json(['message' => 'Invalid test signature'], 403);
             }
 
             $order = Order::where('order_code', $orderId)->first();
@@ -177,17 +185,24 @@ class PaymentController extends Controller
                 return response()->json(['message' => 'Order not found'], 404);
             }
 
+            $account = $this->useAccount($order->order_type ?? 'food');
+            $serverKey = (string) ($account['server_key'] ?? '');
+            $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
+
+            if ($serverKey === '' || !hash_equals($expectedSignature, $incomingSignature)) {
+                Log::warning('Midtrans invalid signature for order: ' . $orderId);
+                return response()->json(['message' => 'Invalid signature'], 403);
+            }
+
             // Pesanan yang sudah lunas tidak diturunkan statusnya
             if ($order->isPaid()) {
                 return response()->json(['message' => 'Already paid']);
             }
 
-            $payload = (array) $notification;
-
             if (($transactionStatus === 'capture' && $fraudStatus === 'accept') || $transactionStatus === 'settlement') {
-                // Lunas -> pesanan masuk ke kasir
+                // Lunas -> pesanan masuk ke kasir & kirim push FCM
                 $order->markPaidOnline($transactionId, $payload);
-            } elseif (in_array($transactionStatus, ['cancel', 'deny', 'expire'])) {
+            } elseif (in_array($transactionStatus, ['cancel', 'deny', 'expire'], true)) {
                 $order->update([
                     'payment_status'    => 'failed',
                     'status'            => 'cancelled',
@@ -202,7 +217,7 @@ class PaymentController extends Controller
 
             return response()->json(['message' => 'Notification processed']);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('Midtrans notification error: ' . $e->getMessage());
             return response()->json(['message' => 'Error processing notification'], 500);
         }

@@ -795,4 +795,65 @@ class CafeOrderTest extends TestCase
             ->assertStatus(422)
             ->assertJson(['ok' => false]);
     }
+
+    public function test_midtrans_webhook_verifies_signature_and_marks_qris_order_paid(): void
+    {
+        $serverKey = 'SB-Mid-server-test-key-12345';
+        config([
+            'midtrans.server_key' => $serverKey,
+            'midtrans.accounts.food.server_key' => $serverKey,
+        ]);
+
+        // 1. Ping test notification dari Midtrans Dashboard -> 200 OK
+        $testOrderId = 'payment_notif_test_12345';
+        $testSig = hash('sha512', $testOrderId . '200' . '10000.00' . $serverKey);
+        $this->postJson(route('midtrans.notification'), [
+            'order_id' => $testOrderId,
+            'status_code' => '200',
+            'gross_amount' => '10000.00',
+            'signature_key' => $testSig,
+            'transaction_status' => 'settlement',
+        ])->assertOk();
+
+        // 2. Buat pesanan QRIS (belum lunas, belum masuk kasir)
+        $this->post('/cart/add', ['menu_id' => $this->foodMenu->id, 'quantity' => 1])->assertOk();
+        $this->post('/checkout', [
+            'customer_name' => 'Rina',
+            'table_number' => '4',
+            'payment_method' => 'qris',
+        ])->assertRedirect();
+
+        $order = Order::where('customer_name', 'Rina')->firstOrFail();
+        $this->assertFalse($order->isPaid());
+        $this->assertNull($order->queued_at);
+
+        $gross = number_format((float) $order->total_amount, 2, '.', '');
+
+        // 3. Signature salah -> 403
+        $this->postJson(route('midtrans.notification'), [
+            'order_id' => $order->order_code,
+            'status_code' => '200',
+            'gross_amount' => $gross,
+            'signature_key' => 'invalid-signature',
+            'transaction_status' => 'settlement',
+            'transaction_id' => 'tx-bad',
+        ])->assertStatus(403);
+        $this->assertFalse($order->fresh()->isPaid());
+
+        // 4. Signature valid + settlement -> lunas & masuk antrean kasir
+        $validSig = hash('sha512', $order->order_code . '200' . $gross . $serverKey);
+        $this->postJson(route('midtrans.notification'), [
+            'order_id' => $order->order_code,
+            'status_code' => '200',
+            'gross_amount' => $gross,
+            'signature_key' => $validSig,
+            'transaction_status' => 'settlement',
+            'transaction_id' => 'tx-ok-999',
+        ])->assertOk();
+
+        $order->refresh();
+        $this->assertTrue($order->isPaid());
+        $this->assertNotNull($order->queued_at);
+        $this->assertSame('tx-ok-999', $order->midtrans_transaction_id);
+    }
 }
