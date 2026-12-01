@@ -14,6 +14,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Percayai reverse proxy HTTPS (Wasmer Edge / Cloudflare / Nginx)
         $middleware->trustProxies(at: '*');
 
+        // Kecualikan webhook Midtrans dari pemeriksaan CSRF
+        $middleware->validateCsrfTokens(except: [
+            'midtrans/notification',
+        ]);
+
         $middleware->alias([
             'staff' => \App\Http\Middleware\AdminMiddleware::class,
             'admin' => \App\Http\Middleware\AdminMiddleware::class,

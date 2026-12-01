@@ -69,10 +69,17 @@ Route::get('/api/orders/{orderCode}/status', [CustomerOrderController::class, 's
 Route::get('/payment/{orderCode}', [PaymentController::class, 'page'])->name('customer.payment.page');
 Route::get('/payment/{orderCode}/status', [PaymentController::class, 'checkStatus'])->name('customer.payment.status');
 
-// Midtrans Webhook (skip CSRF)
-Route::post('/midtrans/notification', [PaymentController::class, 'notification'])
+// Midtrans Webhook (tanpa session/cookie/CSRF agar respons cepat & lolos Test URL Midtrans)
+Route::match(['get', 'post'], '/midtrans/notification', [PaymentController::class, 'notification'])
     ->name('midtrans.notification')
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+    ->withoutMiddleware([
+        \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+        \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+    ]);
 
 // Firebase Cloud Messaging Service Worker (dinamis membaca config Firebase dari .env / Secrets)
 Route::get('/firebase-messaging-sw.js', [FcmController::class, 'serviceWorker'])->name('firebase.sw');

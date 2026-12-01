@@ -150,8 +150,20 @@ class PaymentController extends Controller
      */
     public function notification(Request $request)
     {
+        // Health-check GET/HEAD dari Dashboard atau browser
+        if ($request->isMethod('get') || $request->isMethod('head')) {
+            return response()->json(['status' => 'ok', 'service' => 'Sensasi Coffe Midtrans Webhook']);
+        }
+
         try {
             $payload = $request->all();
+            if (empty($payload)) {
+                $raw = json_decode((string) $request->getContent(), true);
+                if (is_array($raw)) {
+                    $payload = $raw;
+                }
+            }
+
             $orderId = (string) ($payload['order_id'] ?? '');
             $statusCode = (string) ($payload['status_code'] ?? '');
             $grossAmount = (string) ($payload['gross_amount'] ?? '');
@@ -160,24 +172,21 @@ class PaymentController extends Controller
             $fraudStatus = (string) ($payload['fraud_status'] ?? 'accept');
             $transactionId = (string) ($payload['transaction_id'] ?? '');
 
-            if ($orderId === '' || $incomingSignature === '') {
-                return response()->json(['message' => 'Invalid notification payload'], 400);
+            Log::info('Midtrans webhook received', [
+                'order_id'           => $orderId,
+                'status_code'        => $statusCode,
+                'gross_amount'       => $grossAmount,
+                'transaction_status' => $transactionStatus,
+                'has_signature'      => $incomingSignature !== '',
+            ]);
+
+            // Terima ping uji coba "Test Notification" dari Dashboard Midtrans (tidak mengubah DB apa pun)
+            if ($orderId === '' || str_starts_with(strtolower($orderId), 'payment_notif_test_')) {
+                return response()->json(['message' => 'Test notification OK']);
             }
 
-            // Terima ping uji coba "Test Notification" dari Dashboard Midtrans
-            if (str_starts_with($orderId, 'payment_notif_test_')) {
-                $keys = array_filter(array_unique([
-                    config('midtrans.server_key'),
-                    config('midtrans.accounts.food.server_key'),
-                    config('midtrans.accounts.drink.server_key'),
-                ]));
-                foreach ($keys as $key) {
-                    $expected = hash('sha512', $orderId . $statusCode . $grossAmount . $key);
-                    if (hash_equals($expected, $incomingSignature)) {
-                        return response()->json(['message' => 'Test notification OK']);
-                    }
-                }
-                return response()->json(['message' => 'Invalid test signature'], 403);
+            if ($incomingSignature === '') {
+                return response()->json(['message' => 'Invalid notification payload'], 400);
             }
 
             $order = Order::where('order_code', $orderId)->first();
