@@ -17,11 +17,102 @@ class PaymentController extends Controller
     private function useAccount(string $type): array
     {
         $acc = config('midtrans.accounts.' . $type) ?? [];
-        Config::$serverKey = $acc['server_key'] ?? config('midtrans.server_key');
-        Config::$isProduction = config('midtrans.is_production');
-        Config::$isSanitized = config('midtrans.is_sanitized');
-        Config::$is3ds = config('midtrans.is_3ds');
+        Config::$serverKey = trim((string) ($acc['server_key'] ?? config('midtrans.server_key')));
+        Config::$isProduction = (bool) config('midtrans.is_production');
+        Config::$isSanitized = (bool) config('midtrans.is_sanitized');
+        Config::$is3ds = (bool) config('midtrans.is_3ds');
+        Config::$curlOptions = [
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => 8,
+            CURLOPT_HTTPHEADER     => [],
+        ];
+        Config::$appendNotifUrl = null;
+        Config::$overrideNotifUrl = null;
         return $acc;
+    }
+
+    /** Bangun URL halaman checkout Snap Midtrans dari token */
+    public function snapRedirectUrlFromToken(string $snapToken): string
+    {
+        $base = config('midtrans.is_production')
+            ? 'https://app.midtrans.com/snap/v4/redirection/'
+            : 'https://app.sandbox.midtrans.com/snap/v4/redirection/';
+
+        return $base . $snapToken;
+    }
+
+    /**
+     * Buat transaksi Midtrans Snap (jika belum ada) dan kembalikan URL redirect langsung ke Snap Checkout.
+     * Mengembalikan null jika server key belum dikonfigurasi (mis. environment testing).
+     */
+    public function createSnapRedirectUrl(Order $order): ?string
+    {
+        $order->loadMissing('items');
+        $account = $this->useAccount($order->order_type ?? 'food');
+
+        if (empty(Config::$serverKey)) {
+            return null;
+        }
+
+        if ($order->midtrans_snap_token) {
+            return $this->snapRedirectUrlFromToken($order->midtrans_snap_token);
+        }
+
+        // Paksa Midtrans mengirim webhook ke URL aplikasi kita (berguna meski URL di Dashboard belum terpasang / beda akun)
+        $notifUrl = route('midtrans.notification');
+        if (str_starts_with($notifUrl, 'https://') && !str_contains($notifUrl, 'localhost') && !str_contains($notifUrl, '127.0.0.1')) {
+            Config::$overrideNotifUrl = $notifUrl;
+        }
+
+        $remainingMinutes = max(1, (int) ceil(now()->diffInSeconds($order->paymentDeadline(), false) / 60));
+
+        $params = [
+            'transaction_details' => [
+                'order_id'     => $order->order_code,
+                'gross_amount' => (int) $order->total_amount,
+            ],
+            'customer_details' => array_filter([
+                'first_name' => $order->customer_name,
+                'phone'      => $order->customer_phone,
+            ]),
+            'item_details' => $order->items->map(fn($item) => [
+                'id'       => (string) $item->menu_id,
+                'price'    => (int) $item->price,
+                'quantity' => $item->quantity,
+                'name'     => substr($item->menu_name, 0, 50),
+            ])->toArray(),
+            'enabled_payments' => $order->payment_method === 'qris'
+                ? ['other_qris']
+                : ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'echannel', 'cimb_va', 'bsi_va'],
+            'callbacks' => [
+                'finish' => route('customer.order.success', $order->order_code),
+            ],
+            'expiry' => [
+                'start_time' => now()->format('Y-m-d H:i:s O'),
+                'unit'       => 'minute',
+                'duration'   => $remainingMinutes,
+            ],
+        ];
+
+        // Tambahkan PPN hanya bila ditagihkan
+        if ($order->tax > 0) {
+            $params['item_details'][] = [
+                'id'       => 'TAX',
+                'price'    => (int) $order->tax,
+                'quantity' => 1,
+                'name'     => 'PPN ' . rtrim(rtrim(number_format($order->tax_rate, 2, '.', ''), '0'), '.') . '%',
+            ];
+        }
+
+        $tx = Snap::createTransaction($params);
+        $snapToken = (string) ($tx->token ?? '');
+        $redirectUrl = (string) ($tx->redirect_url ?? '');
+
+        if ($snapToken !== '') {
+            $order->update(['midtrans_snap_token' => $snapToken]);
+        }
+
+        return $redirectUrl !== '' ? $redirectUrl : ($snapToken !== '' ? $this->snapRedirectUrlFromToken($snapToken) : null);
     }
 
     /**
@@ -30,7 +121,7 @@ class PaymentController extends Controller
      */
     public function syncOrderStatus(Order $order): void
     {
-        if ($order->payment_method === 'cash' || $order->isPaid() || !$order->midtrans_snap_token) {
+        if (app()->runningUnitTests() || $order->payment_method === 'cash' || $order->isPaid() || !$order->midtrans_snap_token) {
             return;
         }
 
@@ -86,61 +177,19 @@ class PaymentController extends Controller
                 ->with('error', 'Waktu pembayaran habis dan pesanan dibatalkan. Silakan pesan kembali.');
         }
 
-        $account = $this->useAccount($order->order_type ?? 'food');
-        $snapToken = $order->midtrans_snap_token;
-
-        if (!$snapToken) {
-            try {
-                $remainingMinutes = max(1, (int) ceil(now()->diffInSeconds($order->paymentDeadline(), false) / 60));
-
-                $params = [
-                    'transaction_details' => [
-                        'order_id' => $order->order_code,
-                        'gross_amount' => (int) $order->total_amount,
-                    ],
-                    'customer_details' => array_filter([
-                        'first_name' => $order->customer_name,
-                        'phone'      => $order->customer_phone,
-                    ]),
-                    'item_details' => $order->items->map(fn($item) => [
-                        'id'       => $item->menu_id,
-                        'price'    => (int) $item->price,
-                        'quantity' => $item->quantity,
-                        'name'     => substr($item->menu_name, 0, 50),
-                    ])->toArray(),
-                    'enabled_payments' => $order->payment_method === 'qris'
-                        ? ['other_qris']
-                        : ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'echannel', 'cimb_va', 'bsi_va'],
-                    'expiry' => [
-                        'start_time' => now()->format('Y-m-d H:i:s O'),
-                        'unit'       => 'minute',
-                        'duration'   => $remainingMinutes,
-                    ],
-                ];
-
-                // Tambahkan PPN hanya bila ditagihkan
-                if ($order->tax > 0) {
-                    $params['item_details'][] = [
-                        'id'       => 'TAX',
-                        'price'    => (int) $order->tax,
-                        'quantity' => 1,
-                        'name'     => 'PPN ' . rtrim(rtrim(number_format($order->tax_rate, 2, '.', ''), '0'), '.') . '%',
-                    ];
-                }
-
-                $snapToken = Snap::getSnapToken($params);
-                $order->update(['midtrans_snap_token' => $snapToken]);
-            } catch (\Exception $e) {
-                Log::error('Midtrans token generation failed: ' . $e->getMessage());
-                return back()->with('error', 'Gagal memuat halaman pembayaran. Coba lagi.');
+        try {
+            $redirectUrl = $this->createSnapRedirectUrl($order);
+            if ($redirectUrl) {
+                return redirect()->away($redirectUrl);
             }
+        } catch (\Throwable $e) {
+            Log::error('Midtrans Snap redirect generation failed for ' . $orderCode . ': ' . $e->getMessage());
+            return redirect()->route('customer.orders.show', $orderCode)
+                ->with('error', 'Gagal membuka halaman pembayaran Midtrans. Silakan coba lagi.');
         }
 
-        return view('customer.payment', [
-            'order'     => $order,
-            'snapToken' => $snapToken,
-            'clientKey' => $account['client_key'] ?? config('midtrans.client_key'),
-        ]);
+        return redirect()->route('customer.orders.show', $orderCode)
+            ->with('error', 'Konfigurasi Midtrans belum lengkap.');
     }
 
     /**

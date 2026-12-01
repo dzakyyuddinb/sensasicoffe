@@ -251,15 +251,18 @@ class Order extends Model
         return 'Rp ' . number_format($this->total_amount, 0, ',', '.');
     }
 
-    // Generate unique order code
+    // Generate unique order code (acak 4 karakter agar tidak pernah bentrok di Midtrans antara lokal & production)
     public static function generateOrderCode(): string
     {
         $date = now()->format('Ymd');
-        $num = static::whereDate('created_at', today())->count() + 1;
+        $alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
         do {
-            $code = 'ORD-' . $date . '-' . str_pad($num, 4, '0', STR_PAD_LEFT);
-            $num++;
+            $suffix = '';
+            for ($i = 0; $i < 4; $i++) {
+                $suffix .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+            $code = 'ORD-' . $date . '-' . $suffix;
         } while (static::where('order_code', $code)->exists());
 
         return $code;

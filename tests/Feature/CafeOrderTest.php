@@ -18,6 +18,17 @@ class CafeOrderTest extends TestCase
     {
         parent::setUp();
 
+        // Pastikan tes berjalan offline tanpa memanggil Midtrans API sungguhan
+        config([
+            'midtrans.server_key' => '',
+            'midtrans.client_key' => '',
+            'midtrans.is_production' => false,
+            'midtrans.accounts.food.server_key' => '',
+            'midtrans.accounts.food.client_key' => '',
+            'midtrans.accounts.drink.server_key' => '',
+            'midtrans.accounts.drink.client_key' => '',
+        ]);
+
         // Seed basic category & menu
         $this->foodCat = Category::create([
             'name' => 'Makanan Utama',
@@ -90,6 +101,7 @@ class CafeOrderTest extends TestCase
         $response->assertDontSee('Pilih Makanan');
         $response->assertDontSee('Pilih Minuman');
         $response->assertDontSee('Diantar ke Meja');
+        $response->assertDontSee('cart-total-nav');
     }
 
     public function test_menu_pages_render_available_items(): void
@@ -855,5 +867,22 @@ class CafeOrderTest extends TestCase
         $this->assertTrue($order->isPaid());
         $this->assertNotNull($order->queued_at);
         $this->assertSame('tx-ok-999', $order->midtrans_transaction_id);
+
+        // 5. Pesanan QRIS yang sudah punya snap token langsung diarahkan ke halaman Snap Checkout Midtrans
+        $unpaid = Order::create([
+            'order_code' => 'ORD-20261201-SNAP',
+            'order_type' => 'food',
+            'customer_name' => 'Bayu',
+            'table_number' => '2',
+            'status' => 'pending',
+            'payment_method' => 'qris',
+            'payment_status' => 'unpaid',
+            'midtrans_snap_token' => 'snap-token-xyz-123',
+            'subtotal' => 25000,
+            'tax' => 2500,
+            'total_amount' => 27500,
+        ]);
+        $this->get(route('customer.payment.page', $unpaid->order_code))
+            ->assertRedirect('https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-xyz-123');
     }
 }

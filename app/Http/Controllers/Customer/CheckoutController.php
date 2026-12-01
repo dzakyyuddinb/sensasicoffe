@@ -158,10 +158,22 @@ class CheckoutController extends Controller
                 return redirect()->route('customer.order.success', $first->order_code);
             }
 
-            // QRIS / Transfer: bayar tiap pesanan ke penerima masing-masing
+            // QRIS: langsung arahkan ke halaman Snap Checkout Midtrans (tanpa halaman perantara)
             if ($split) {
                 session()->flash('success', 'Pesanan dipisah menjadi makanan & minuman. Selesaikan pembayaran pertama, lalu bayar yang kedua dari menu Pesanan. Batas bayar ' . Order::PAYMENT_TIMEOUT_MINUTES . ' menit.');
             }
+
+            try {
+                $snapRedirectUrl = app(PaymentController::class)->createSnapRedirectUrl($first);
+                if ($snapRedirectUrl) {
+                    return redirect()->away($snapRedirectUrl);
+                }
+            } catch (\Throwable $e) {
+                Log::error('Direct Midtrans Snap redirect failed for ' . $first->order_code . ': ' . $e->getMessage());
+                return redirect()->route('customer.orders.show', $first->order_code)
+                    ->with('error', 'Gagal membuka halaman pembayaran Midtrans. Klik Lanjutkan Pembayaran untuk mencoba lagi.');
+            }
+
             return redirect()->route('customer.payment.page', $first->order_code);
 
         } catch (\Exception $e) {
@@ -185,6 +197,11 @@ class CheckoutController extends Controller
         }
 
         if ($order->isAwaitingPayment()) {
+            // Jika baru kembali dari Snap finish URL, arahkan ke halaman lacak pesanan (auto-poll menunggu webhook)
+            if (in_array((string) request('transaction_status'), ['settlement', 'capture', 'pending'], true)) {
+                return redirect()->route('customer.orders.show', $orderCode)
+                    ->with('success', 'Pembayaran sedang diverifikasi otomatis. Halaman akan terbarui dalam beberapa detik.');
+            }
             return redirect()->route('customer.payment.page', $orderCode);
         }
         if ($order->status === 'cancelled') {

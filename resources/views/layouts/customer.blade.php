@@ -115,15 +115,17 @@
             position: relative;
             display: flex;
             align-items: center;
-            gap: 6px;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
             background: var(--primary);
             color: #fff;
-            border: none;
-            border-radius: 50px;
-            padding: 6px 14px;
+            border: 1px solid rgba(255, 227, 221, 0.3);
+            border-radius: 12px;
+            padding: 0;
             font-weight: 700;
             font-family: inherit;
-            font-size: 0.8rem;
+            font-size: 1rem;
             cursor: pointer;
             text-decoration: none;
             transition: all 0.2s ease;
@@ -138,11 +140,13 @@
             position: absolute;
             top: -5px;
             right: -5px;
-            background: var(--accent);
-            color: white;
+            background: #FFFFFF;
+            color: #E62609;
+            border: 1.5px solid #5C0D0C;
             border-radius: 50%;
-            width: 18px;
-            height: 18px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 4px;
             font-size: 0.65rem;
             font-weight: 800;
             display: flex;
@@ -324,9 +328,8 @@
                     </span>
                 </a>
                 <div class="navbar-actions">
-                    <a href="{{ route('customer.cart.index') }}" class="cart-btn" id="cart-btn">
+                    <a href="{{ route('customer.cart.index') }}" class="cart-btn" id="cart-btn" title="Keranjang Belanja">
                         <i class="fas fa-shopping-basket"></i>
-                        <span id="cart-total-nav">Rp 0</span>
                         <span class="cart-badge" id="cart-count-badge" style="display:none">0</span>
                     </a>
                 </div>
@@ -385,7 +388,6 @@
                 .then(data => {
                     const badge = document.getElementById('cart-count-badge');
                     const tabBadge = document.getElementById('tab-cart-badge');
-                    const total = document.getElementById('cart-total-nav');
                     if (data.count > 0) {
                         if (badge) { badge.textContent = data.count; badge.style.display = 'flex'; }
                         if (tabBadge) { tabBadge.textContent = data.count; tabBadge.style.display = 'flex'; }
@@ -393,7 +395,6 @@
                         if (badge) badge.style.display = 'none';
                         if (tabBadge) tabBadge.style.display = 'none';
                     }
-                    if (total) total.textContent = data.total;
                 })
                 .catch(() => {});
         }

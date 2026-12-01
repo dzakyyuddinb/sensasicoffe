@@ -480,19 +480,20 @@
 
     function updateCartUI(count, total) {
         const badge = document.getElementById('cart-count-badge');
-        const totalNav = document.getElementById('cart-total-nav');
+        const tabBadge = document.getElementById('tab-cart-badge');
         const floating = document.getElementById('floating-cart');
         const floatCount = document.getElementById('floating-count');
 
         if (count > 0) {
             if (badge) { badge.textContent = count; badge.style.display = 'flex'; }
+            if (tabBadge) { tabBadge.textContent = count; tabBadge.style.display = 'flex'; }
             if (floating) floating.classList.add('visible');
             if (floatCount) floatCount.textContent = count;
         } else {
             if (badge) badge.style.display = 'none';
+            if (tabBadge) tabBadge.style.display = 'none';
             if (floating) floating.classList.remove('visible');
         }
-        if (totalNav) totalNav.textContent = total;
     }
 
     // Category filter tabs

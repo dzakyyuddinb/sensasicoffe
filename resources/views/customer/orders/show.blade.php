@@ -327,7 +327,7 @@
         </div>
     @else
         @if($order->isAwaitingPayment())
-            <div style="background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:10px 12px;margin-bottom:0.85rem;font-size:0.78rem;line-height:1.45">
+            <div id="awaiting-payment-banner" style="background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:10px 12px;margin-bottom:0.85rem;font-size:0.78rem;line-height:1.45">
                 <i class="fas fa-hourglass-half"></i> Pesanan belum masuk ke kasir. Selesaikan pembayaran sebelum <strong>{{ $order->paymentDeadline()->format('H:i') }} WIB</strong>, jika tidak pesanan dibatalkan otomatis.
             </div>
         @endif
@@ -461,7 +461,7 @@
         @endif
 
         @if($order->isAwaitingPayment())
-            <a href="{{ route('customer.payment.page', $order->order_code) }}" class="btn btn-primary">
+            <a href="{{ route('customer.payment.page', $order->order_code) }}" class="btn btn-primary" id="continue-pay-btn">
                 <i class="fas fa-credit-card"></i> Lanjutkan Pembayaran
             </a>
         @endif
@@ -527,6 +527,8 @@
                     payBadge.className = data.is_paid ? 'badge badge-green' : 'badge badge-yellow';
                     const rb = document.getElementById('receipt-btn'); if (rb && data.is_paid) rb.style.display = '';
                     const qrBox = document.getElementById('cash-qr-box'); if (qrBox && data.is_paid) qrBox.style.display = 'none';
+                    const awaitBanner = document.getElementById('awaiting-payment-banner'); if (awaitBanner && data.is_paid) awaitBanner.style.display = 'none';
+                    const contBtn = document.getElementById('continue-pay-btn'); if (contBtn && data.is_paid) contBtn.style.display = 'none';
                     payBadge.innerHTML = data.is_paid ? '<i class="fas fa-check-circle"></i> Lunas' : '<i class="fas fa-hourglass-half"></i> Belum Bayar';
                 }
             })
