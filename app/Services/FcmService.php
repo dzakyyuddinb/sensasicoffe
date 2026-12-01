@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\FcmToken;
 use App\Models\Order;
+use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -23,7 +25,7 @@ class FcmService
     {
         $rawJson = config('firebase.credentials_json');
         if (!empty($rawJson)) {
-            $decoded = json_decode($rawJson, true);
+            $decoded = json_decode(trim((string) $rawJson), true);
             if (is_array($decoded) && !empty($decoded['client_email']) && !empty($decoded['private_key'])) {
                 return $decoded;
             }
@@ -63,9 +65,13 @@ class FcmService
         }
 
         $cacheKey = 'fcm_oauth_token_' . md5($sa['client_email']);
-        $cached = Cache::get($cacheKey);
-        if (is_string($cached) && $cached !== '') {
-            return $cached;
+        try {
+            $cached = Cache::get($cacheKey);
+            if (is_string($cached) && $cached !== '') {
+                return $cached;
+            }
+        } catch (\Throwable $e) {
+            // Lanjutkan tanpa cache jika store cache sementara tidak tersedia
         }
 
         try {
@@ -104,7 +110,11 @@ class FcmService
             $accessToken = $response->json('access_token');
             $expiresIn = (int) $response->json('expires_in', 3600);
             if ($accessToken) {
-                Cache::put($cacheKey, $accessToken, max(60, $expiresIn - 300));
+                try {
+                    Cache::put($cacheKey, $accessToken, max(60, $expiresIn - 300));
+                } catch (\Throwable $e) {
+                    // Abaikan kegagalan cache
+                }
                 return $accessToken;
             }
         } catch (\Throwable $e) {
@@ -112,6 +122,83 @@ class FcmService
         }
 
         return null;
+    }
+
+    /**
+     * Kirim pesan FCM data-only (anti-dobel di Service Worker) ke kumpulan FcmToken.
+     *
+     * @param  Collection<int, FcmToken>  $tokens
+     * @param  array<string, string>      $data
+     * @return array{sent: int, failed: int, error: ?string}
+     */
+    public function sendToTokens(Collection $tokens, array $data): array
+    {
+        if (!$this->isServerConfigured()) {
+            return ['sent' => 0, 'failed' => 0, 'error' => 'Service Account Firebase belum terkonfigurasi di server.'];
+        }
+
+        if ($tokens->isEmpty()) {
+            return ['sent' => 0, 'failed' => 0, 'error' => 'Belum ada perangkat kasir yang terdaftar untuk Push Notifikasi.'];
+        }
+
+        $sa = $this->getServiceAccount();
+        $projectId = config('firebase.project_id') ?: ($sa['project_id'] ?? null);
+        $accessToken = $this->getAccessToken();
+        if (!$projectId || !$accessToken) {
+            return ['sent' => 0, 'failed' => $tokens->count(), 'error' => 'Gagal mendapatkan OAuth2 access token dari Google Firebase.'];
+        }
+
+        // Semua nilai di FCM `data` wajib bertipe string
+        $stringData = [];
+        foreach ($data as $k => $v) {
+            $stringData[(string) $k] = (string) $v;
+        }
+
+        $endpoint = "https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send";
+        $sent = 0;
+        $failed = 0;
+        $lastError = null;
+
+        foreach ($tokens as $fcmToken) {
+            $payload = [
+                'message' => [
+                    'token'   => $fcmToken->token,
+                    'data'    => $stringData,
+                    'webpush' => [
+                        'headers' => [
+                            'Urgency' => 'high',
+                            'TTL'     => '300',
+                        ],
+                        'fcm_options' => [
+                            'link' => $stringData['url'] ?? url('/admin/orders'),
+                        ],
+                    ],
+                ],
+            ];
+
+            $resp = Http::withToken($accessToken)
+                ->timeout(8)
+                ->post($endpoint, $payload);
+
+            if ($resp->successful()) {
+                $sent++;
+                $fcmToken->update(['last_used_at' => now()]);
+            } else {
+                $failed++;
+                $errStatus = $resp->json('error.status');
+                $errCode = $resp->json('error.details.0.errorCode');
+                $lastError = $resp->json('error.message') ?? ('HTTP ' . $resp->status());
+
+                // Hapus token yang sudah tidak valid/unregistered agar database tetap bersih
+                if ($resp->status() === 404 || in_array($errCode, ['UNREGISTERED', 'INVALID_ARGUMENT'], true) || $errStatus === 'NOT_FOUND') {
+                    $fcmToken->delete();
+                } else {
+                    Log::warning('FCM send failed: ' . $resp->body());
+                }
+            }
+        }
+
+        return ['sent' => $sent, 'failed' => $failed, 'error' => $sent > 0 ? null : $lastError];
     }
 
     /**
@@ -132,80 +219,41 @@ class FcmService
                 )
                 ->get();
 
-            if ($tokens->isEmpty()) {
-                return 0;
-            }
-
-            $sa = $this->getServiceAccount();
-            $projectId = config('firebase.project_id') ?: ($sa['project_id'] ?? null);
-            $accessToken = $this->getAccessToken();
-            if (!$projectId || !$accessToken) {
-                return 0;
-            }
-
             $orderUrl = route('admin.orders.show', $order);
             $payText = $order->isPaid() ? $order->payment_method_label . ' Lunas' : 'Tunai (Bayar di Kasir)';
-            $title = 'Pesanan Baru • ' . $order->table_label;
-            $body = "{$order->customer_name} ({$order->order_code}) — {$order->formatted_total} • {$payText}";
-            $endpoint = "https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send";
 
-            $sent = 0;
-            foreach ($tokens as $fcmToken) {
-                $payload = [
-                    'message' => [
-                        'token' => $fcmToken->token,
-                        'notification' => [
-                            'title' => $title,
-                            'body'  => $body,
-                        ],
-                        'data' => [
-                            'order_id'   => (string) $order->id,
-                            'order_code' => $order->order_code,
-                            'url'        => $orderUrl,
-                        ],
-                        'webpush' => [
-                            'headers' => [
-                                'Urgency' => 'high',
-                            ],
-                            'notification' => [
-                                'icon'               => url('/images/logo.png'),
-                                'badge'              => url('/images/logo.png'),
-                                'vibrate'            => [250, 100, 250, 100, 300],
-                                'requireInteraction' => true,
-                                'renotify'           => true,
-                                'tag'                => 'order-' . $order->order_code,
-                            ],
-                            'fcm_options' => [
-                                'link' => $orderUrl,
-                            ],
-                        ],
-                    ],
-                ];
+            $result = $this->sendToTokens($tokens, [
+                'title'      => 'Pesanan Baru • ' . $order->table_label,
+                'body'       => "{$order->customer_name} ({$order->order_code}) — {$order->formatted_total} • {$payText}",
+                'order_id'   => (string) $order->id,
+                'order_code' => $order->order_code,
+                'tag'        => 'order-' . $order->order_code,
+                'url'        => $orderUrl,
+            ]);
 
-                $resp = Http::withToken($accessToken)
-                    ->timeout(6)
-                    ->post($endpoint, $payload);
-
-                if ($resp->successful()) {
-                    $sent++;
-                    $fcmToken->update(['last_used_at' => now()]);
-                } else {
-                    $errStatus = $resp->json('error.status');
-                    $errCode = $resp->json('error.details.0.errorCode');
-                    // Hapus token yang sudah tidak valid/unregistered agar database tetap bersih
-                    if ($resp->status() === 404 || in_array($errCode, ['UNREGISTERED', 'INVALID_ARGUMENT'], true) || $errStatus === 'NOT_FOUND') {
-                        $fcmToken->delete();
-                    } else {
-                        Log::warning('FCM send failed: ' . $resp->body());
-                    }
-                }
-            }
-
-            return $sent;
+            return $result['sent'];
         } catch (\Throwable $e) {
             Log::warning('FCM notifyNewOrder skipped: ' . $e->getMessage());
             return 0;
         }
+    }
+
+    /**
+     * Kirim push notifikasi uji coba ke perangkat milik user kasir yang sedang login.
+     *
+     * @return array{sent: int, failed: int, error: ?string}
+     */
+    public function sendTestToUser(User $user): array
+    {
+        $tokens = $user->fcmTokens()->get();
+        return $this->sendToTokens($tokens, [
+            'title'      => 'Tes Push Notifikasi • Sensasi Coffe',
+            'body'       => 'Notifikasi Firebase FCM aktif! Pesanan baru akan langsung muncul di perangkat ini (' . now()->format('H:i:s') . ' WIB).',
+            'order_id'   => '',
+            'order_code' => 'TEST-' . now()->format('His'),
+            'tag'        => 'fcm-test-' . time(),
+            'url'        => route('admin.orders.index'),
+        ]);
     }
 
     private function base64UrlEncode(string $data): string

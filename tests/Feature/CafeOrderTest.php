@@ -766,6 +766,20 @@ class CafeOrderTest extends TestCase
         $this->actingAs($this->admin, 'web')
             ->postJson(route('admin.fcm.store'), ['token' => 'admin-token'])
             ->assertStatus(403);
+        $this->actingAs($this->admin, 'web')
+            ->postJson(route('admin.fcm.test'))
+            ->assertStatus(403);
+
+        // Halaman Akun Kasir menampilkan status Notifikasi Push HP (FCM), Admin tidak
+        $this->actingAs($this->kasir, 'web')
+            ->get(route('admin.account'))
+            ->assertOk()
+            ->assertSee('Notifikasi Push HP (FCM)')
+            ->assertSee('1 perangkat');
+        $this->actingAs($this->admin, 'web')
+            ->get(route('admin.account'))
+            ->assertOk()
+            ->assertDontSee('Notifikasi Push HP (FCM)');
 
         // Kasir bisa hapus token FCM
         $this->actingAs($this->kasir, 'web')
@@ -774,5 +788,11 @@ class CafeOrderTest extends TestCase
             ->assertJson(['deleted' => true]);
 
         $this->assertDatabaseMissing('fcm_tokens', ['token' => $token]);
+
+        // Tes push tanpa perangkat terdaftar mengembalikan 422 dengan pesan jelas
+        $this->actingAs($this->kasir, 'web')
+            ->postJson(route('admin.fcm.test'))
+            ->assertStatus(422)
+            ->assertJson(['ok' => false]);
     }
 }

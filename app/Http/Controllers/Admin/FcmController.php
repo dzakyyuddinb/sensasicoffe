@@ -38,18 +38,19 @@ if ({$this->jsBool($configured)}) {
     const messaging = firebase.messaging();
 
     messaging.onBackgroundMessage((payload) => {
-        const title = payload.notification?.title || 'Pesanan Baru - Sensasi Coffe';
+        const d = payload.data || {};
+        const title = d.title || payload.notification?.title || 'Pesanan Baru - Sensasi Coffe';
         const options = {
-            body: payload.notification?.body || 'Ada pesanan baru masuk ke kasir.',
+            body: d.body || payload.notification?.body || 'Ada pesanan baru masuk ke kasir.',
             icon: '/images/logo.png',
             badge: '/images/logo.png',
             vibrate: [250, 100, 250, 100, 300],
             requireInteraction: true,
             renotify: true,
-            tag: 'order-' + (payload.data?.order_code || Date.now()),
-            data: { url: payload.data?.url || '/admin/orders' },
+            tag: d.tag || ('order-' + (d.order_code || Date.now())),
+            data: { url: d.url || '/admin/orders' },
         };
-        self.registration.showNotification(title, options);
+        return self.registration.showNotification(title, options);
     });
 }
 
@@ -105,6 +106,26 @@ JS;
             FcmToken::where('user_id', Auth::id())->where('token', $token)->delete();
         }
         return response()->json(['deleted' => true]);
+    }
+
+    public function sendTest(Request $request, FcmService $fcm)
+    {
+        $user = Auth::user();
+        $result = $fcm->sendTestToUser($user);
+
+        if ($result['sent'] > 0) {
+            return response()->json([
+                'ok'      => true,
+                'sent'    => $result['sent'],
+                'message' => "Tes Push FCM terkirim ke {$result['sent']} perangkat!",
+            ]);
+        }
+
+        return response()->json([
+            'ok'      => false,
+            'sent'    => 0,
+            'message' => $result['error'] ?? 'Gagal mengirim tes push notifikasi.',
+        ], 422);
     }
 
     private function jsBool(bool $val): string

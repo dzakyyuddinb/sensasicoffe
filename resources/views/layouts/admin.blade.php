@@ -825,13 +825,14 @@
                 fcmMessaging = firebase.messaging();
 
                 fcmMessaging.onMessage((payload) => {
-                    const orderId = payload.data?.order_id ? String(payload.data.order_id) : null;
+                    const d = payload.data || {};
+                    const orderId = d.order_id ? String(d.order_id) : null;
                     if (orderId && seenOrderIds.has(orderId)) return;
                     if (orderId) seenOrderIds.add(orderId);
 
-                    const title = payload.notification?.title || 'Pesanan Baru';
-                    const body = payload.notification?.body || 'Ada pesanan baru masuk.';
-                    const url = payload.data?.url || '{{ route('admin.orders.index') }}';
+                    const title = d.title || payload.notification?.title || 'Pesanan Baru';
+                    const body = d.body || payload.notification?.body || 'Ada pesanan baru masuk.';
+                    const url = d.url || '{{ route('admin.orders.index') }}';
                     showAdminToast(`${title}: ${body}`, 'success', url);
                     playBeep(false);
                     startTitleBlink(1);
@@ -872,6 +873,7 @@
                     });
                     const banner = document.getElementById('fcm-enable-banner');
                     if (banner) banner.style.display = 'none';
+                    window.dispatchEvent(new CustomEvent('fcm-token-updated'));
                     if (showFeedback) {
                         showAdminToast('Push Notifikasi HP aktif! Kasir akan tetap dapat notif meski layar mati.', 'success');
                     }

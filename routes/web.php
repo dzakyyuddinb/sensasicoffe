@@ -114,6 +114,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/poll-orders', [DashboardController::class, 'pollOrders'])->name('poll.orders');
             Route::post('/fcm-token', [FcmController::class, 'storeToken'])->name('fcm.store');
             Route::delete('/fcm-token', [FcmController::class, 'destroyToken'])->name('fcm.destroy');
+            Route::post('/fcm-test', [FcmController::class, 'sendTest'])->name('fcm.test');
 
             Route::prefix('orders')->name('orders.')->group(function () {
                 Route::get('/', [OrderController::class, 'index'])->name('index');

@@ -3,14 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\FcmService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class AccountController extends Controller
 {
-    public function edit()
+    public function edit(FcmService $fcm)
     {
-        return view('admin.account', ['user' => auth()->user()]);
+        $user = auth()->user();
+        return view('admin.account', [
+            'user'               => $user,
+            'fcmWebConfigured'   => FcmService::isWebPushConfigured(),
+            'fcmServerConfigured'=> $fcm->isServerConfigured(),
+            'fcmTokenCount'      => $user->isKasir() ? $user->fcmTokens()->count() : 0,
+        ]);
     }
 
     public function updatePassword(Request $request)
