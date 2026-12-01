@@ -244,7 +244,12 @@ class PaymentController extends Controller
             }
 
             $account = $this->useAccount($order->order_type ?? 'food');
+            // Midtrans Dashboard versi baru memisahkan "Signature Secret Key" dari "Server Key"
             $candidateKeys = array_values(array_unique(array_filter([
+                trim((string) ($account['signature_key'] ?? '')),
+                trim((string) config('midtrans.signature_key', '')),
+                trim((string) config('midtrans.accounts.food.signature_key', '')),
+                trim((string) config('midtrans.accounts.drink.signature_key', '')),
                 trim((string) ($account['server_key'] ?? '')),
                 trim((string) config('midtrans.server_key', '')),
                 trim((string) config('midtrans.accounts.food.server_key', '')),

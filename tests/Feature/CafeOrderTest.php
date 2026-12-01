@@ -811,14 +811,17 @@ class CafeOrderTest extends TestCase
     public function test_midtrans_webhook_verifies_signature_and_marks_qris_order_paid(): void
     {
         $serverKey = 'SB-Mid-server-test-key-12345';
+        $signatureSecretKey = 'SB-Mid-server-separate-sig-secret-999';
         config([
             'midtrans.server_key' => $serverKey,
+            'midtrans.signature_key' => $signatureSecretKey,
             'midtrans.accounts.food.server_key' => $serverKey,
+            'midtrans.accounts.food.signature_key' => $signatureSecretKey,
         ]);
 
         // 1. Ping test notification dari Midtrans Dashboard -> 200 OK
         $testOrderId = 'payment_notif_test_12345';
-        $testSig = hash('sha512', $testOrderId . '200' . '10000.00' . $serverKey);
+        $testSig = hash('sha512', $testOrderId . '200' . '10000.00' . $signatureSecretKey);
         $this->postJson(route('midtrans.notification'), [
             'order_id' => $testOrderId,
             'status_code' => '200',
@@ -852,8 +855,8 @@ class CafeOrderTest extends TestCase
         ])->assertStatus(403);
         $this->assertFalse($order->fresh()->isPaid());
 
-        // 4. Signature valid + settlement -> lunas & masuk antrean kasir
-        $validSig = hash('sha512', $order->order_code . '200' . $gross . $serverKey);
+        // 4. Signature valid memakai Signature Secret Key terpisah + settlement -> lunas & masuk antrean kasir
+        $validSig = hash('sha512', $order->order_code . '200' . $gross . $signatureSecretKey);
         $this->postJson(route('midtrans.notification'), [
             'order_id' => $order->order_code,
             'status_code' => '200',
