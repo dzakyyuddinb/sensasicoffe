@@ -195,11 +195,28 @@ class PaymentController extends Controller
             }
 
             $account = $this->useAccount($order->order_type ?? 'food');
-            $serverKey = (string) ($account['server_key'] ?? '');
-            $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $serverKey);
+            $candidateKeys = array_values(array_unique(array_filter([
+                trim((string) ($account['server_key'] ?? '')),
+                trim((string) config('midtrans.server_key', '')),
+                trim((string) config('midtrans.accounts.food.server_key', '')),
+                trim((string) config('midtrans.accounts.drink.server_key', '')),
+            ])));
 
-            if ($serverKey === '' || !hash_equals($expectedSignature, $incomingSignature)) {
-                Log::warning('Midtrans invalid signature for order: ' . $orderId);
+            $sigValid = false;
+            foreach ($candidateKeys as $key) {
+                $expectedSignature = hash('sha512', $orderId . $statusCode . $grossAmount . $key);
+                if (hash_equals($expectedSignature, $incomingSignature)) {
+                    $sigValid = true;
+                    break;
+                }
+            }
+
+            if (!$sigValid) {
+                Log::warning('Midtrans invalid signature for order: ' . $orderId, [
+                    'order_type'   => $order->order_type,
+                    'keys_checked' => count($candidateKeys),
+                    'key_lengths'  => array_map('strlen', $candidateKeys),
+                ]);
                 return response()->json(['message' => 'Invalid signature'], 403);
             }
 

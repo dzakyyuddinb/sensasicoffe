@@ -1,7 +1,7 @@
 <?php
 
-$defaultServer = env('MIDTRANS_SERVER_KEY') ?: '';
-$defaultClient = env('MIDTRANS_CLIENT_KEY') ?: '';
+$defaultServer = trim((string) env('MIDTRANS_SERVER_KEY', ''));
+$defaultClient = trim((string) env('MIDTRANS_CLIENT_KEY', ''));
 
 return [
     'server_key' => $defaultServer,
@@ -14,12 +14,12 @@ return [
     // Jika key khusus tidak diisi, memakai key default di atas.
     'accounts' => [
         'food' => [
-            'server_key' => env('MIDTRANS_FOOD_SERVER_KEY') ?: $defaultServer,
-            'client_key' => env('MIDTRANS_FOOD_CLIENT_KEY') ?: $defaultClient,
+            'server_key' => trim((string) env('MIDTRANS_FOOD_SERVER_KEY', '')) ?: $defaultServer,
+            'client_key' => trim((string) env('MIDTRANS_FOOD_CLIENT_KEY', '')) ?: $defaultClient,
         ],
         'drink' => [
-            'server_key' => env('MIDTRANS_DRINK_SERVER_KEY') ?: $defaultServer,
-            'client_key' => env('MIDTRANS_DRINK_CLIENT_KEY') ?: $defaultClient,
+            'server_key' => trim((string) env('MIDTRANS_DRINK_SERVER_KEY', '')) ?: $defaultServer,
+            'client_key' => trim((string) env('MIDTRANS_DRINK_CLIENT_KEY', '')) ?: $defaultClient,
         ],
     ],
 ];
