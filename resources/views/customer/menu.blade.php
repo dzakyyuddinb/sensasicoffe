@@ -98,9 +98,9 @@
         color: var(--primary-light);
     }
 
-    /* Main content */
+    /* Main content — beri ruang ekstra bawah agar kartu paling bawah tidak tertutup tombol Lihat Keranjang */
     .menu-body {
-        padding: 0.85rem 0.85rem;
+        padding: 0.85rem 0.85rem 5.75rem;
         display: flex;
         flex-direction: column;
         gap: 1.25rem;

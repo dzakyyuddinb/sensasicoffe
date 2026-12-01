@@ -421,6 +421,19 @@
         }
 
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
+
+        // Auto-hilang flash notifikasi setelah 3 detik
+        document.querySelectorAll('.app-shell > .flash').forEach(flashEl => {
+            const hideFlash = () => {
+                flashEl.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+                flashEl.style.opacity = '0';
+                flashEl.style.transform = 'translateY(-10px)';
+                setTimeout(() => flashEl.remove(), 300);
+            };
+            flashEl.style.cursor = 'pointer';
+            flashEl.addEventListener('click', hideFlash);
+            setTimeout(hideFlash, 3000);
+        });
     </script>
 
     @stack('scripts')

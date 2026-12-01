@@ -391,6 +391,23 @@
             align-items: center;
             gap: 8px;
             box-shadow: 0 6px 18px rgba(0,0,0,0.32);
+            cursor: pointer;
+            transition: opacity 0.3s ease, transform 0.3s ease, max-height 0.3s ease, margin 0.3s ease, padding 0.3s ease;
+            animation: flashDropDown 0.25s ease-out;
+        }
+        @keyframes flashDropDown {
+            from { opacity: 0; transform: translateY(-14px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .flash.is-hiding {
+            opacity: 0;
+            transform: translateY(-10px);
+            max-height: 0;
+            margin-bottom: 0;
+            padding-top: 0;
+            padding-bottom: 0;
+            border-width: 0;
+            overflow: hidden;
         }
         .flash-success { background: #15803D; border: 1.5px solid #166534; color: #FFFFFF; }
         .flash-error   { background: #991B1B; border: 1.5px solid #7F1D1D; color: #FFFFFF; }
@@ -599,8 +616,19 @@
             el.innerHTML = `<i class="fas fa-${icons[safeType]}" style="font-size:1rem;flex-shrink:0"></i><span style="flex:1">${message}</span>${linkUrl ? '<i class="fas fa-arrow-right" style="font-size:0.78rem;opacity:0.9"></i>' : ''}`;
             if (!linkUrl) el.addEventListener('click', () => el.remove());
             document.body.appendChild(el);
-            activeAdminToastTimer = setTimeout(() => el.remove(), linkUrl ? 6000 : 3500);
+            activeAdminToastTimer = setTimeout(() => el.remove(), linkUrl ? 4500 : 3000);
         }
+
+        // Auto-hilang flash notifikasi (mis. "Status pesanan berhasil diperbarui") setelah 3 detik
+        document.querySelectorAll('.page-content > .flash').forEach(flashEl => {
+            const hideFlash = () => {
+                if (flashEl.classList.contains('is-hiding')) return;
+                flashEl.classList.add('is-hiding');
+                setTimeout(() => flashEl.remove(), 320);
+            };
+            flashEl.addEventListener('click', hideFlash);
+            setTimeout(hideFlash, 3000);
+        });
     </script>
 
     @if(auth()->user()->isKasir())
