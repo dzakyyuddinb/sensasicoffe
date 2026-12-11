@@ -224,8 +224,21 @@
                 <span>&bull;</span>
                 <span style="color:var(--text-muted)">{{ $order->payment_method_label }}</span>
                 <span>&bull;</span>
-                <span class="badge {{ $order->isPaid() ? 'badge-green' : 'badge-yellow' }}" style="font-size:0.65rem;padding:1px 6px">
-                    {{ $order->isPaid() ? 'Lunas' : ($order->isAwaitingPayment() ? 'Menunggu Pembayaran' : ($order->status === 'cancelled' ? 'Dibatalkan' : 'Bayar di Kasir')) }}
+                @php
+                    $isQrisVerifying = $order->payment_method === 'qris' && $order->isQueued() && !$order->isPaid() && !$order->isCancelled();
+                @endphp
+                <span class="badge {{ $order->isPaid() ? 'badge-green' : ($isQrisVerifying ? 'badge-blue' : 'badge-yellow') }}" style="font-size:0.65rem;padding:1px 6px">
+                    @if($order->isPaid())
+                        Lunas
+                    @elseif($order->status === 'cancelled')
+                        Dibatalkan
+                    @elseif($order->isAwaitingPayment())
+                        Menunggu Pembayaran
+                    @elseif($isQrisVerifying)
+                        Menunggu Verifikasi
+                    @else
+                        Bayar di Kasir
+                    @endif
                 </span>
             </div>
 

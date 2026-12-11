@@ -2,7 +2,7 @@
 
 @section('title', 'Pesanan Masuk')
 @section('page-title', 'Pesanan Masuk')
-@section('page-subtitle', 'Kelola pesanan yang sudah dibayar & pesanan tunai')
+@section('page-subtitle', 'Divisi ' . auth()->user()->divisionLabel() . ' • Verifikasi QRIS & Tunai')
 
 @section('content')
 <!-- Mobile Search & Filter -->
@@ -76,8 +76,8 @@
                     <span style="color:var(--text-muted);margin-left:6px">&bull; {{ $order->payment_method_label }}</span>
                 </div>
                 <div>
-                    <span class="badge {{ $order->isPaid() ? 'badge-green' : 'badge-yellow' }}" style="font-size:0.65rem">
-                        {{ $order->isPaid() ? 'Lunas' : 'Belum Bayar' }}
+                    <span class="badge {{ $order->isPaid() ? 'badge-green' : ($order->payment_method === 'qris' ? 'badge-blue' : 'badge-yellow') }}" style="font-size:0.65rem">
+                        {{ $order->isPaid() ? 'Lunas' : ($order->payment_method === 'qris' ? 'Verifikasi QRIS' : 'Belum Bayar') }}
                     </span>
                 </div>
             </div>

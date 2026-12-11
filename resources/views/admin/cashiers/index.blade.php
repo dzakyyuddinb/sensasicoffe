@@ -1,13 +1,27 @@
 @extends('layouts.admin')
 
-@section('title', 'Kelola Akun Kasir')
-@section('page-title', 'Akun Kasir')
-@section('page-subtitle', 'Approval pendaftaran & pengelolaan kasir')
+@section('title', 'Kelola Akun')
+@section('page-title', 'Kelola Akun')
+@section('page-subtitle', auth()->user()->isSuperAdmin() ? 'Approval Admin & Kasir semua divisi' : 'Approval & pengelolaan Kasir divisi ' . auth()->user()->divisionLabel())
+
+@php
+    $accountBadge = function ($acc) {
+        $isAdmin = $acc->isAdmin();
+        $color = $acc->divisionKey() === 'drink' ? '#2563EB' : '#B45309';
+        $icon = $acc->divisionKey() === 'drink' ? 'fa-mug-hot' : 'fa-utensils';
+        return '<span style="display:inline-flex;align-items:center;gap:4px;background:' . $color . ';color:#fff;font-size:0.62rem;font-weight:800;padding:2px 8px;border-radius:50px;margin-top:4px">'
+            . '<i class="fas ' . $icon . '"></i> ' . ($isAdmin ? 'ADMIN' : 'KASIR') . ' &bull; ' . strtoupper($acc->divisionLabel()) . '</span>';
+    };
+@endphp
 
 @section('content')
 <div class="card" style="padding:0.75rem 0.85rem;font-size:0.75rem;line-height:1.45;color:var(--text-muted)">
     <i class="fas fa-shield-alt" style="color:var(--primary-light)"></i>
-    Password ditentukan langsung oleh kasir saat mendaftar di halaman <strong>Daftar Kasir</strong>. Admin hanya menyetujui, menonaktifkan, atau menghapus akun kasir.
+    @if(auth()->user()->isSuperAdmin())
+        Anda <strong>Super Admin</strong>: dapat menyetujui akun <strong>Admin</strong> &amp; <strong>Kasir</strong> untuk divisi Makanan maupun Minuman.
+    @else
+        Anda hanya dapat mengelola akun <strong>Kasir divisi {{ auth()->user()->divisionLabel() }}</strong>. Password ditentukan sendiri oleh pendaftar.
+    @endif
 </div>
 
 <!-- 1. Permintaan Menunggu Approval -->
@@ -25,14 +39,15 @@
                 <div>
                     <div style="font-weight:700;font-size:0.88rem">{{ $cashier->name }}</div>
                     <div style="font-size:0.74rem;color:var(--text-muted)">{{ $cashier->email }}</div>
-                    <div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px">Diajukan {{ $cashier->created_at->diffForHumans() }}</div>
+                    {!! $accountBadge($cashier) !!}
+                    <div style="font-size:0.68rem;color:var(--text-muted);margin-top:3px">Diajukan {{ $cashier->created_at->diffForHumans() }}</div>
                 </div>
                 <span class="badge badge-yellow" style="font-size:0.64rem">Pending</span>
             </div>
             <div style="display:flex;gap:6px;margin-top:8px">
                 <form action="{{ route('admin.cashiers.approve', $cashier) }}" method="POST" style="flex:1">
                     @csrf @method('PATCH')
-                    <button type="submit" class="btn btn-success btn-sm" style="width:100%" onclick="return confirm('Setujui dan aktifkan akun kasir {{ addslashes($cashier->name) }}?')">
+                    <button type="submit" class="btn btn-success btn-sm" style="width:100%" onclick="return confirm('Setujui dan aktifkan akun {{ addslashes($cashier->name) }}?')">
                         <i class="fas fa-check"></i> Setujui
                     </button>
                 </form>
@@ -46,16 +61,16 @@
         </div>
     @empty
         <div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:0.78rem">
-            Tidak ada permintaan akun kasir baru.
+            Tidak ada permintaan akun baru.
         </div>
     @endforelse
 </div>
 
-<!-- 2. Daftar Kasir Disetujui -->
+<!-- 2. Akun Disetujui -->
 <div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem">
         <h2 style="font-size:0.9rem;font-weight:700">
-            <i class="fas fa-users" style="color:var(--primary-light);margin-right:4px"></i> Kasir Terdaftar
+            <i class="fas fa-users" style="color:var(--primary-light);margin-right:4px"></i> Akun Terdaftar
         </h2>
         <span class="badge badge-green">{{ $approvedCashiers->count() }}</span>
     </div>
@@ -66,8 +81,9 @@
                 <div>
                     <div style="font-weight:700;font-size:0.88rem">{{ $cashier->name }}</div>
                     <div style="font-size:0.74rem;color:var(--text-muted)">{{ $cashier->email }}</div>
+                    {!! $accountBadge($cashier) !!}
                     @if($cashier->approved_at)
-                        <div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px">Disetujui {{ $cashier->approved_at->format('d/m/Y H:i') }}</div>
+                        <div style="font-size:0.68rem;color:var(--text-muted);margin-top:3px">Disetujui {{ $cashier->approved_at->format('d/m/Y H:i') }}</div>
                     @endif
                 </div>
                 <span class="badge {{ $cashier->is_active ? 'badge-green' : 'badge-red' }}" style="font-size:0.64rem">
@@ -84,7 +100,7 @@
                     </button>
                 </form>
                 <form action="{{ route('admin.cashiers.destroy', $cashier) }}" method="POST"
-                      onsubmit="return confirm('Hapus permanen akun kasir {{ addslashes($cashier->name) }}?')">
+                      onsubmit="return confirm('Hapus permanen akun {{ addslashes($cashier->name) }}?')">
                     @csrf @method('DELETE')
                     <button type="submit" class="btn btn-danger btn-sm">
                         <i class="fas fa-trash"></i>
@@ -94,12 +110,12 @@
         </div>
     @empty
         <div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:0.78rem">
-            Belum ada akun kasir yang disetujui.
+            Belum ada akun yang disetujui.
         </div>
     @endforelse
 </div>
 
-<!-- 3. Permintaan Ditolak (jika ada) -->
+<!-- 3. Permintaan Ditolak -->
 @if($rejectedCashiers->count() > 0)
 <div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem">
@@ -115,6 +131,7 @@
                 <div>
                     <div style="font-weight:700;font-size:0.85rem">{{ $cashier->name }}</div>
                     <div style="font-size:0.72rem;color:var(--text-muted)">{{ $cashier->email }}</div>
+                    {!! $accountBadge($cashier) !!}
                 </div>
                 <div style="display:flex;gap:5px">
                     <form action="{{ route('admin.cashiers.approve', $cashier) }}" method="POST">

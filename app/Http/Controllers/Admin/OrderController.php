@@ -9,12 +9,26 @@ use Illuminate\Support\Facades\Auth;
 
 class OrderController extends Controller
 {
+    /** Pastikan pesanan milik divisi kasir yang sedang login (Makanan / Minuman). */
+    private function authorizeDivision(Order $order): void
+    {
+        $user = Auth::user();
+
+        if (!$user->canAccessType($order->order_type)) {
+            $label = $order->order_type === 'drink' ? 'Minuman' : 'Makanan';
+            abort(403, "Pesanan ini milik divisi {$label}. Akun Anda tidak berwenang memprosesnya.");
+        }
+    }
+
     public function index(Request $request)
     {
         Order::expireUnpaid();
 
-        // Hanya pesanan yang sudah masuk ke kasir (tunai, atau QRIS/Transfer yang sudah lunas)
-        $query = Order::visibleToCashier()->with('items', 'confirmedByUser')->latest('queued_at');
+        // Hanya pesanan yang sudah masuk ke kasir & sesuai divisi akun
+        $query = Order::visibleToCashier()
+            ->forDivision(Auth::user())
+            ->with('items', 'confirmedByUser')
+            ->latest('queued_at');
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -42,17 +56,20 @@ class OrderController extends Controller
 
     /**
      * Cari pesanan berdasarkan hasil scan QR code customer atau saran live 3 karakter terakhir,
-     * lalu langsung buka detail pesanan.
+     * lalu langsung buka detail pesanan (hanya pesanan divisi akun kasir).
      */
     public function lookupByCode(Request $request)
     {
         Order::expireUnpaid();
 
+        $user = Auth::user();
+        $scoped = fn() => Order::visibleToCashier()->forDivision($user);
+
         // Mode saran live di bawah kamera: tampilkan pesanan terbaru yang butuh konfirmasi (pending)
         if ($request->boolean('suggest')) {
             $q = strtoupper(trim((string) $request->query('q', '')));
 
-            $query = Order::visibleToCashier()
+            $query = $scoped()
                 ->where('status', 'pending')
                 ->with('items')
                 ->latest('queued_at');
@@ -70,7 +87,7 @@ class OrderController extends Controller
                 'customer_name' => $order->customer_name,
                 'table_label'   => $order->table_label,
                 'total'         => $order->formatted_total,
-                'payment_label' => $order->isPaid() ? $order->payment_method_label . ' Lunas' : 'Tunai (Belum Bayar)',
+                'payment_label' => $order->payment_state_label,
                 'is_paid'       => $order->isPaid(),
                 'created_at'    => ($order->queued_at ?? $order->created_at)->diffForHumans(),
                 'redirect_url'  => route('admin.orders.show', $order),
@@ -87,25 +104,39 @@ class OrderController extends Controller
         }
 
         $order = null;
+        $otherDivision = false;
+
         if ($code !== '') {
-            $order = Order::visibleToCashier()->whereRaw('UPPER(order_code) = ?', [$code])->first();
+            $order = $scoped()->whereRaw('UPPER(order_code) = ?', [$code])->first();
 
             // Jika kasir ketik 3+ karakter terakhir nomor pesanan, cocokkan dengan pesanan terbaru
             if (!$order && strlen($code) >= 3) {
-                $order = Order::visibleToCashier()
+                $order = $scoped()
                     ->where('status', 'pending')
                     ->whereRaw('UPPER(order_code) LIKE ?', ['%' . $code])
                     ->latest('queued_at')
                     ->first()
-                    ?? Order::visibleToCashier()
+                    ?? $scoped()
                         ->whereRaw('UPPER(order_code) LIKE ?', ['%' . $code])
                         ->latest('queued_at')
                         ->first();
             }
+
+            // Pesanan ada tetapi milik divisi lain
+            if (!$order) {
+                $other = Order::visibleToCashier()->whereRaw('UPPER(order_code) = ?', [$code])->first();
+                $otherDivision = $other && !$user->canAccessType($other->order_type);
+                if ($otherDivision) {
+                    $otherLabel = $other->order_type === 'drink' ? 'Minuman' : 'Makanan';
+                }
+            }
         }
 
         if (!$order) {
-            $msg = 'Pesanan "' . ($code ?: '-') . '" tidak ditemukan atau belum dibayar.';
+            $msg = $otherDivision
+                ? 'Pesanan "' . $code . '" milik divisi ' . ($otherLabel ?? 'lain') . ', bukan divisi Anda.'
+                : 'Pesanan "' . ($code ?: '-') . '" tidak ditemukan atau belum masuk antrean.';
+
             if ($request->expectsJson()) {
                 return response()->json([
                     'found'   => false,
@@ -130,6 +161,7 @@ class OrderController extends Controller
     public function show(Order $order)
     {
         abort_unless($order->isQueued(), 404);
+        $this->authorizeDivision($order);
         $order->load('items.menu', 'confirmedByUser');
         return view('admin.orders.show', compact('order'));
     }
@@ -137,6 +169,7 @@ class OrderController extends Controller
     public function updateStatus(Request $request, Order $order)
     {
         abort_unless($order->isQueued(), 404);
+        $this->authorizeDivision($order);
         $request->validate([
             'status' => 'required|in:confirmed,preparing,served,completed,cancelled',
         ]);
@@ -176,10 +209,17 @@ class OrderController extends Controller
         return back()->with('success', 'Status pesanan berhasil diperbarui.');
     }
 
+    /**
+     * Kasir memastikan pembayaran diterima:
+     * - Tunai: uang diterima di kasir
+     * - QRIS statis GoPay Merchant: dana sudah masuk di aplikasi GoPay Merchant
+     */
     public function markCashPaid(Order $order)
     {
-        if ($order->payment_method !== 'cash') {
-            return back()->with('error', 'Hanya pesanan tunai yang bisa ditandai lunas di sini.');
+        $this->authorizeDivision($order);
+
+        if (!in_array($order->payment_method, ['cash', 'qris'], true)) {
+            return back()->with('error', 'Metode pembayaran pesanan ini tidak bisa dikonfirmasi manual.');
         }
 
         if ($order->isPaid()) {
@@ -189,12 +229,13 @@ class OrderController extends Controller
             return back()->with('error', 'Pesanan sudah dibatalkan.');
         }
 
-        // Pembayaran tunai diterima kasir. Status pesanan tidak diubah (tetap diproses seperti biasa).
-        $order->update([
-            'payment_status' => 'paid',
-            'paid_at'        => now(),
-        ]);
+        // Status pesanan tidak diubah (tetap diproses seperti biasa); hanya pembayaran yang dilunasi.
+        $order->markPaidByCashier(Auth::id());
 
-        return back()->with('success', 'Pembayaran tunai diterima. Struk sudah bisa dilihat pelanggan.');
+        $msg = $order->payment_method === 'qris'
+            ? 'Pembayaran QRIS dikonfirmasi lunas. Struk sudah bisa dilihat pelanggan.'
+            : 'Pembayaran tunai diterima. Struk sudah bisa dilihat pelanggan.';
+
+        return back()->with('success', $msg);
     }
 }

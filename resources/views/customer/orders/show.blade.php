@@ -432,18 +432,36 @@
     </div>
 
     <!-- Payment Status Info -->
+    @php
+        $isQrisVerifying = $order->payment_method === 'qris' && $order->isQueued() && !$order->isPaid() && !$order->isCancelled();
+    @endphp
     <div class="details-card">
         <div class="details-title">STATUS PEMBAYARAN</div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem">
             <div>Metode: <strong>{{ $order->payment_method_label }}</strong></div>
-            <span class="badge {{ $order->isPaid() ? 'badge-green' : 'badge-yellow' }}" id="display-payment-badge">
-                {!! $order->isPaid() ? '<i class="fas fa-check-circle"></i> Lunas' : '<i class="fas fa-hourglass-half"></i> Belum Bayar' !!}
+            <span class="badge {{ $order->isPaid() ? 'badge-green' : ($isQrisVerifying ? 'badge-blue' : 'badge-yellow') }}" id="display-payment-badge">
+                @if($order->isPaid())
+                    <i class="fas fa-check-circle"></i> Lunas
+                @elseif($isQrisVerifying)
+                    <i class="fas fa-clock"></i> Menunggu Verifikasi
+                @else
+                    <i class="fas fa-hourglass-half"></i> Belum Bayar
+                @endif
             </span>
         </div>
-        @if(!$order->isPaid() && $order->payment_method === 'cash')
+        @if(!$order->isPaid() && !$order->isCancelled() && ($order->payment_method === 'cash' || $isQrisVerifying))
             <div id="cash-qr-box" style="background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.25);border-radius:10px;padding:10px;font-size:0.75rem;margin-top:8px;text-align:center">
-                <div style="margin-bottom:8px"><i class="fas fa-lightbulb"></i> Tunjukkan kode <strong>{{ $order->order_code }}</strong> atau QR ini kepada kasir untuk diproses lalu bayar tunai.</div>
+                @if($isQrisVerifying)
+                    <div style="margin-bottom:8px"><i class="fas fa-qrcode"></i> Konfirmasi QRIS Anda sedang diverifikasi kasir. Tunjukkan kode <strong>{{ $order->order_code }}</strong> atau QR ini jika diperlukan.</div>
+                @else
+                    <div style="margin-bottom:8px"><i class="fas fa-lightbulb"></i> Tunjukkan kode <strong>{{ $order->order_code }}</strong> atau QR ini kepada kasir untuk diproses lalu bayar tunai.</div>
+                @endif
                 <div id="order-qr" data-code="{{ $order->order_code }}" style="display:inline-block;background:#ffffff;padding:14px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.25)"></div>
+                @if($order->payment_proof_url)
+                    <div style="margin-top:8px;font-size:0.72rem;color:#86EFAC">
+                        <i class="fas fa-check-circle"></i> Bukti pembayaran QRIS terlampir
+                    </div>
+                @endif
             </div>
         @endif
     </div>
@@ -524,12 +542,14 @@
                 // Update payment status badge
                 const payBadge = document.getElementById('display-payment-badge');
                 if (payBadge) {
-                    payBadge.className = data.is_paid ? 'badge badge-green' : 'badge badge-yellow';
+                    payBadge.className = data.is_paid ? 'badge badge-green' : (data.is_submitted ? 'badge badge-blue' : 'badge badge-yellow');
                     const rb = document.getElementById('receipt-btn'); if (rb && data.is_paid) rb.style.display = '';
                     const qrBox = document.getElementById('cash-qr-box'); if (qrBox && data.is_paid) qrBox.style.display = 'none';
-                    const awaitBanner = document.getElementById('awaiting-payment-banner'); if (awaitBanner && data.is_paid) awaitBanner.style.display = 'none';
-                    const contBtn = document.getElementById('continue-pay-btn'); if (contBtn && data.is_paid) contBtn.style.display = 'none';
-                    payBadge.innerHTML = data.is_paid ? '<i class="fas fa-check-circle"></i> Lunas' : '<i class="fas fa-hourglass-half"></i> Belum Bayar';
+                    const awaitBanner = document.getElementById('awaiting-payment-banner'); if (awaitBanner && (data.is_paid || data.is_submitted)) awaitBanner.style.display = 'none';
+                    const contBtn = document.getElementById('continue-pay-btn'); if (contBtn && (data.is_paid || data.is_submitted)) contBtn.style.display = 'none';
+                    payBadge.innerHTML = data.is_paid
+                        ? '<i class="fas fa-check-circle"></i> Lunas'
+                        : (data.is_submitted ? '<i class="fas fa-clock"></i> Menunggu Verifikasi' : '<i class="fas fa-hourglass-half"></i> Belum Bayar');
                 }
             })
             .catch(() => {});

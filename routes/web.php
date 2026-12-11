@@ -65,21 +65,22 @@ Route::get('/orders', [CustomerOrderController::class, 'index'])->name('customer
 Route::get('/orders/{orderCode}', [CustomerOrderController::class, 'show'])->name('customer.orders.show');
 Route::get('/api/orders/{orderCode}/status', [CustomerOrderController::class, 'statusApi'])->name('customer.orders.status-api');
 
-// Payment (Midtrans)
+// Payment (QRIS Statis GoPay Merchant)
 Route::get('/payment/{orderCode}', [PaymentController::class, 'page'])->name('customer.payment.page');
+Route::post('/payment/{orderCode}/confirm', [PaymentController::class, 'confirmStaticPayment'])->name('customer.payment.confirm');
 Route::get('/payment/{orderCode}/status', [PaymentController::class, 'checkStatus'])->name('customer.payment.status');
 
-// Midtrans Webhook (tanpa session/cookie/CSRF agar respons cepat & lolos Test URL Midtrans)
-Route::match(['get', 'post'], '/midtrans/notification', [PaymentController::class, 'notification'])
-    ->name('midtrans.notification')
-    ->withoutMiddleware([
-        \Illuminate\Cookie\Middleware\EncryptCookies::class,
-        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
-        \Illuminate\Session\Middleware\StartSession::class,
-        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
-        \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
-    ]);
+// [MIDTRANS - DINONAKTIFKAN SEMENTARA, BUKA KOMENTAR JIKA DIPAKAI LAGI]
+// Route::match(['get', 'post'], '/midtrans/notification', [PaymentController::class, 'notification'])
+//     ->name('midtrans.notification')
+//     ->withoutMiddleware([
+//         \Illuminate\Cookie\Middleware\EncryptCookies::class,
+//         \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+//         \Illuminate\Session\Middleware\StartSession::class,
+//         \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+//         \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+//         \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+//     ]);
 
 // Firebase Cloud Messaging Service Worker (dinamis membaca config Firebase dari .env / Secrets)
 Route::get('/firebase-messaging-sw.js', [FcmController::class, 'serviceWorker'])->name('firebase.sw');
@@ -152,11 +153,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::delete('/{user}', [CashierController::class, 'destroy'])->name('destroy');
             });
 
-            // Pengaturan PPN & QR Meja
+            // Pengaturan QRIS (per divisi) + PPN & QR Meja (khusus Super Admin)
             Route::get('/settings', [SettingController::class, 'index'])->name('settings');
-            Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
-            Route::get('/tables', [SettingController::class, 'tables'])->name('tables');
-            Route::put('/tables', [SettingController::class, 'updateTables'])->name('tables.update');
+            Route::put('/settings/qris', [SettingController::class, 'updateQris'])->name('settings.qris');
+
+            Route::middleware('super')->group(function () {
+                Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+                Route::get('/tables', [SettingController::class, 'tables'])->name('tables');
+                Route::put('/tables', [SettingController::class, 'updateTables'])->name('tables.update');
+            });
         });
     });
 });

@@ -126,6 +126,7 @@
         }
         .pay-pill-paid { background: #15803D; color: #FFFFFF; border: 1px solid #166534; }
         .pay-pill-wait { background: #FACC15; color: #1C1917; border: 1px solid #CA8A04; }
+        .pay-pill-verify { background: #2563EB; color: #FFFFFF; border: 1px solid #1D4ED8; }
 
         .action-buttons {
             display: flex;
@@ -146,7 +147,13 @@
         <div class="success-animation"><i class="fas fa-check-circle"></i></div>
         <h1 class="success-title">Pesanan Berhasil!</h1>
         <p class="success-sub">
-            {{ $order->isPaid() ? 'Pembayaran lunas. Pesanan Anda sedang diproses oleh kasir.' : 'Pesanan masuk ke kasir. Tunjukkan kode atau QR di bawah saat membayar tunai.' }}
+            @if($order->isPaid())
+                Pembayaran lunas. Pesanan Anda sedang diproses oleh kasir.
+            @elseif($order->payment_method === 'qris')
+                Konfirmasi pembayaran QRIS terkirim! Kasir sedang memverifikasi dana di GoPay Merchant.
+            @else
+                Pesanan masuk ke kasir. Tunjukkan kode atau QR di bawah saat membayar tunai.
+            @endif
         </p>
 
         <div class="order-card">
@@ -155,13 +162,22 @@
                 <div class="order-code-value">{{ $order->order_code }}</div>
             </div>
 
-            @if(!$order->isPaid() && $order->payment_method === 'cash')
+            @if(!$order->isPaid() && in_array($order->payment_method, ['cash', 'qris'], true))
                 <div class="cash-qr-box" id="cash-qr-wrap">
                     <div style="margin-bottom:8px">
-                        <i class="fas fa-qrcode"></i> Tunjukkan kode <strong>{{ $order->order_code }}</strong> atau QR ini ke kasir untuk diproses dan melakukan pembayaran tunai.
+                        @if($order->payment_method === 'qris')
+                            <i class="fas fa-qrcode"></i> Menunggu verifikasi pembayaran QRIS oleh kasir divisi <strong>{{ $order->order_type === 'drink' ? 'Minuman' : 'Makanan' }}</strong>. Tunjukkan kode <strong>{{ $order->order_code }}</strong> atau QR ini jika diminta.
+                        @else
+                            <i class="fas fa-qrcode"></i> Tunjukkan kode <strong>{{ $order->order_code }}</strong> atau QR ini ke kasir untuk diproses dan melakukan pembayaran tunai.
+                        @endif
                     </div>
                     <div id="order-qr" data-code="{{ $order->order_code }}"
                          style="display:inline-block;background:#ffffff;padding:14px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.25)"></div>
+                    @if($order->payment_proof_url)
+                        <div style="margin-top:8px;font-size:0.72rem;color:#86EFAC">
+                            <i class="fas fa-check-circle"></i> Bukti pembayaran QRIS sudah terlampir.
+                        </div>
+                    @endif
                 </div>
             @endif
 
@@ -180,8 +196,14 @@
             <div class="info-row">
                 <span class="info-label">Status Bayar</span>
                 <span class="info-value">
-                    <span id="success-pay-status" class="pay-pill {{ $order->isPaid() ? 'pay-pill-paid' : 'pay-pill-wait' }}">
-                        {!! $order->isPaid() ? '<i class="fas fa-check-circle"></i> Lunas' : '<i class="fas fa-hourglass-half"></i> Menunggu' !!}
+                    <span id="success-pay-status" class="pay-pill {{ $order->isPaid() ? 'pay-pill-paid' : ($order->payment_method === 'qris' ? 'pay-pill-verify' : 'pay-pill-wait') }}">
+                        @if($order->isPaid())
+                            <i class="fas fa-check-circle"></i> Lunas
+                        @elseif($order->payment_method === 'qris')
+                            <i class="fas fa-clock"></i> Menunggu Verifikasi
+                        @else
+                            <i class="fas fa-hourglass-half"></i> Menunggu
+                        @endif
                     </span>
                 </span>
             </div>
@@ -246,7 +268,7 @@
             </div>
             @if(!$order->isPaid())
                 <div id="receipt-pending-note" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px">
-                    Struk digital tersedia setelah pembayaran tunai diterima kasir.
+                    {{ $order->payment_method === 'qris' ? 'Struk digital tersedia setelah kasir mengonfirmasi pembayaran QRIS.' : 'Struk digital tersedia setelah pembayaran tunai diterima kasir.' }}
                 </div>
             @endif
         </div>

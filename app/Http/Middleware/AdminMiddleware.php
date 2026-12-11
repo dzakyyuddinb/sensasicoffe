@@ -24,12 +24,12 @@ class AdminMiddleware
 
         if ($user->isPendingApproval()) {
             auth()->logout();
-            return redirect()->route('admin.login')->with('error', 'Akun kasir Anda masih menunggu persetujuan Admin.');
+            return redirect()->route('admin.login')->with('error', 'Akun Anda masih menunggu persetujuan Admin.');
         }
 
         if ($user->isRejected()) {
             auth()->logout();
-            return redirect()->route('admin.login')->with('error', 'Permintaan akun kasir Anda ditolak oleh Admin.');
+            return redirect()->route('admin.login')->with('error', 'Permintaan akun Anda ditolak oleh Admin.');
         }
 
         if (!$user->is_active) {

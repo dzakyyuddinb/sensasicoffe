@@ -9,9 +9,20 @@ use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
+    private function authorizeCategory(Category $category): void
+    {
+        if (!auth()->user()->canAccessType($category->type)) {
+            abort(403, 'Anda tidak memiliki akses ke kategori divisi lain.');
+        }
+    }
+
     public function index()
     {
-        $categories = Category::withCount('menus')->orderBy('type')->orderBy('sort_order')->get();
+        $query = Category::withCount('menus')->orderBy('type')->orderBy('sort_order');
+        if ($restrictedType = auth()->user()->restrictedType()) {
+            $query->where('type', $restrictedType);
+        }
+        $categories = $query->get();
         return view('admin.categories.index', compact('categories'));
     }
 
@@ -31,6 +42,10 @@ class CategoryController extends Controller
             'is_active'   => 'boolean',
         ]);
 
+        if (!auth()->user()->canAccessType($validated['type'])) {
+            abort(403, 'Anda hanya dapat membuat kategori untuk divisi Anda.');
+        }
+
         $validated['slug']      = Str::slug($validated['name']);
         $validated['is_active'] = $request->boolean('is_active', true);
 
@@ -41,11 +56,14 @@ class CategoryController extends Controller
 
     public function edit(Category $category)
     {
+        $this->authorizeCategory($category);
         return view('admin.categories.edit', compact('category'));
     }
 
     public function update(Request $request, Category $category)
     {
+        $this->authorizeCategory($category);
+
         $validated = $request->validate([
             'name'        => 'required|string|max:50',
             'type'        => 'required|in:food,drink',
@@ -55,6 +73,10 @@ class CategoryController extends Controller
             'is_active'   => 'boolean',
         ]);
 
+        if (!auth()->user()->canAccessType($validated['type'])) {
+            abort(403, 'Anda tidak dapat memindahkan kategori ke divisi lain.');
+        }
+
         $validated['is_active'] = $request->boolean('is_active');
         $category->update($validated);
 
@@ -63,6 +85,8 @@ class CategoryController extends Controller
 
     public function destroy(Category $category)
     {
+        $this->authorizeCategory($category);
+
         if ($category->menus()->count() > 0) {
             return back()->with('error', 'Kategori tidak bisa dihapus karena masih memiliki menu.');
         }

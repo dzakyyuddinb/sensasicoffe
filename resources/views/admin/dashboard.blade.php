@@ -2,7 +2,7 @@
 
 @section('title', 'Dashboard Kasir')
 @section('page-title', 'Dashboard Kasir')
-@section('page-subtitle', 'Hai, ' . auth()->user()->name)
+@section('page-subtitle', 'Hai, ' . auth()->user()->name . ' • Divisi ' . auth()->user()->divisionLabel())
 
 @section('content')
 <!-- Pencarian Cepat Pesanan / Scan QR -->
@@ -67,8 +67,8 @@
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
                 <div style="display:flex;align-items:center;gap:6px">
                     <span style="font-weight:800;font-size:0.92rem;color:var(--primary-light)">{{ $order->formatted_total }}</span>
-                    <span class="badge {{ $order->isPaid() ? 'badge-green' : 'badge-yellow' }}" style="font-size:0.62rem">
-                        {{ $order->isPaid() ? $order->payment_method_label . ' Lunas' : 'Tunai (Belum Bayar)' }}
+                    <span class="badge {{ $order->isPaid() ? 'badge-green' : ($order->payment_method === 'qris' ? 'badge-blue' : 'badge-yellow') }}" style="font-size:0.62rem">
+                        {{ $order->payment_state_label }}
                     </span>
                 </div>
                 <span class="badge badge-yellow" style="font-size:0.68rem"><i class="fas fa-arrow-right" style="font-size:0.6rem"></i> Buka</span>
@@ -97,7 +97,7 @@
             </div>
             <div style="font-size:0.82rem;font-weight:600">{{ $order->customer_name }} &bull; {{ $order->table_label }}</div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-                <span style="font-size:0.74rem;color:var(--text-muted)">{{ $order->items->count() }} item &bull; {{ $order->payment_method_label }} ({{ $order->isPaid() ? 'Lunas' : 'Belum Bayar' }})</span>
+                <span style="font-size:0.74rem;color:var(--text-muted)">{{ $order->items->count() }} item &bull; {{ $order->payment_state_label }}</span>
                 <span style="font-weight:800;font-size:0.88rem">{{ $order->formatted_total }}</span>
             </div>
         </a>

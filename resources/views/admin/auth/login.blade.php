@@ -269,9 +269,9 @@
                 </button>
             </form>
 
-            <div class="register-cta" id="register-cta" style="{{ $initialRole === 'admin' ? 'display:none' : '' }}">
-                Belum punya akun kasir?
-                <a href="{{ route('admin.register') }}">Daftar sebagai Kasir</a>
+            <div class="register-cta" id="register-cta">
+                Belum punya akun?
+                <a href="{{ route('admin.register') }}">Daftar sebagai Kasir / Admin</a>
             </div>
 
             <a href="{{ route('customer.dashboard') }}" class="back-link">
@@ -289,7 +289,6 @@
             document.getElementById('login-title-text').textContent = isAdmin ? 'Masuk sebagai Admin' : 'Masuk sebagai Kasir';
             document.getElementById('login-btn-text').textContent = isAdmin ? 'Masuk sebagai Admin' : 'Masuk sebagai Kasir';
             document.getElementById('email-input').placeholder = isAdmin ? 'admin@domain.com' : 'kasir@domain.com';
-            document.getElementById('register-cta').style.display = isAdmin ? 'none' : '';
         }
 
         function togglePw() {

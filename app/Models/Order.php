@@ -40,6 +40,9 @@ class Order extends Model
         'confirmed_at',
         'served_at',
         'confirmed_by',
+        'payment_proof',
+        'payment_submitted_at',
+        'paid_confirmed_by',
     ];
 
     protected $casts = [
@@ -53,6 +56,7 @@ class Order extends Model
         'queued_at' => 'datetime',
         'confirmed_at' => 'datetime',
         'served_at' => 'datetime',
+        'payment_submitted_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -102,6 +106,60 @@ class Order extends Model
     public function scopeVisibleToCashier($query)
     {
         return $query->whereNotNull('queued_at');
+    }
+
+    /** Batasi pesanan sesuai divisi akun (Makanan / Minuman). Super Admin / divisi "all" melihat semua. */
+    public function scopeForDivision($query, User $user)
+    {
+        $type = $user->restrictedType();
+
+        return $type ? $query->where('order_type', $type) : $query;
+    }
+
+    /** Label kondisi pembayaran untuk kasir. */
+    public function getPaymentStateLabelAttribute(): string
+    {
+        if ($this->isPaid()) {
+            return $this->payment_method_label . ' Lunas';
+        }
+
+        if ($this->payment_method === 'qris') {
+            return 'QRIS • Menunggu Verifikasi';
+        }
+
+        return 'Tunai (Belum Bayar)';
+    }
+
+    public function getPaymentProofUrlAttribute(): ?string
+    {
+        return $this->payment_proof
+            ? route('media.show', ['path' => $this->payment_proof])
+            : null;
+    }
+
+    /**
+     * QRIS statis GoPay Merchant: customer menekan "Saya Sudah Bayar".
+     * Pesanan masuk ke antrean kasir divisi terkait untuk diverifikasi.
+     */
+    public function submitStaticQrisPayment(?string $proofPath = null): void
+    {
+        $this->update([
+            'payment_status'       => 'pending',
+            'payment_submitted_at' => now(),
+            'queued_at'            => $this->queued_at ?? now(),
+            'payment_proof'        => $proofPath ?: $this->payment_proof,
+        ]);
+    }
+
+    /** Kasir memastikan dana masuk (Tunai / QRIS statis) sehingga pesanan berstatus Lunas. */
+    public function markPaidByCashier(?int $userId = null): void
+    {
+        $this->update([
+            'payment_status'    => 'paid',
+            'paid_at'           => now(),
+            'queued_at'         => $this->queued_at ?? now(),
+            'paid_confirmed_by' => $userId,
+        ]);
     }
 
     public function isQueued(): bool

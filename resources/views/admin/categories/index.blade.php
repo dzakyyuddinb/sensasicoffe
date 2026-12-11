@@ -2,7 +2,7 @@
 
 @section('title', 'Kategori Menu')
 @section('page-title', 'Kategori')
-@section('page-subtitle', 'Kategori makanan & minuman')
+@section('page-subtitle', auth()->user()->hasAllDivisions() ? 'Kategori makanan & minuman' : 'Kategori divisi ' . auth()->user()->divisionLabel())
 
 @section('page-actions')
 <a href="{{ route('admin.categories.create') }}" class="btn btn-primary btn-sm">

@@ -211,19 +211,22 @@ class FcmService
                 return 0;
             }
 
+            // Hanya kasir pada divisi yang sama dengan pesanan (Makanan / Minuman); kasir divisi "all" menerima semua
+            $orderType = $order->order_type ?: 'food';
             $tokens = FcmToken::query()
                 ->whereHas('user', fn($q) => $q
                     ->where('role', 'kasir')
                     ->where('is_active', true)
                     ->where('approval_status', 'approved')
+                    ->whereIn('division', [$orderType, 'all'])
                 )
                 ->get();
 
             $orderUrl = route('admin.orders.show', $order);
-            $payText = $order->isPaid() ? $order->payment_method_label . ' Lunas' : 'Tunai (Bayar di Kasir)';
+            $payText = $order->payment_state_label;
 
             $result = $this->sendToTokens($tokens, [
-                'title'      => 'Pesanan Baru • ' . $order->table_label,
+                'title'      => 'Pesanan Baru ' . ($orderType === 'drink' ? 'Minuman' : 'Makanan') . ' • ' . $order->table_label,
                 'body'       => "{$order->customer_name} ({$order->order_code}) — {$order->formatted_total} • {$payText}",
                 'order_id'   => (string) $order->id,
                 'order_code' => $order->order_code,

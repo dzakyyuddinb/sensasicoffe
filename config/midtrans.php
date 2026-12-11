@@ -1,5 +1,13 @@
 <?php
 
+/*
+|--------------------------------------------------------------------------
+| [MIDTRANS - DINONAKTIFKAN SEMENTARA]
+| Pembayaran QRIS saat ini memakai QRIS Statis GoPay Merchant per divisi.
+| File konfigurasi ini dipertahankan agar mudah diaktifkan kembali bila perlu.
+|--------------------------------------------------------------------------
+*/
+
 $defaultServer = trim((string) env('MIDTRANS_SERVER_KEY', ''));
 $defaultClient = trim((string) env('MIDTRANS_CLIENT_KEY', ''));
 $defaultSignature = trim((string) env('MIDTRANS_SIGNATURE_KEY', ''));

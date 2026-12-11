@@ -20,6 +20,8 @@ if ($uri !== '/' && is_file($publicPath . $uri)) {
 // 2. Pastikan folder storage selalu ada (termasuk saat Persistent Volume masih kosong)
 $storageDirs = [
     $basePath . '/storage/app/public/menus',
+    $basePath . '/storage/app/public/qris',
+    $basePath . '/storage/app/public/payment-proofs',
     $basePath . '/storage/framework/cache/data',
     $basePath . '/storage/framework/sessions',
     $basePath . '/storage/framework/testing',

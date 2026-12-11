@@ -77,15 +77,17 @@ class OrderController extends Controller
         };
 
         return response()->json([
-            'order_code'     => $order->order_code,
-            'status'         => $order->status,
-            'status_label'   => $order->status_label,
-            'status_color'   => $order->status_color,
-            'step_index'     => $stepIndex,
-            'is_paid'        => $order->isPaid(),
-            'payment_status' => $order->payment_status,
-            'table_number'   => $order->table_number,
-            'updated_at'     => $order->updated_at->diffForHumans(),
+            'order_code'          => $order->order_code,
+            'status'              => $order->status,
+            'status_label'        => $order->status_label,
+            'status_color'        => $order->status_color,
+            'step_index'          => $stepIndex,
+            'is_paid'             => $order->isPaid(),
+            'is_submitted'        => $order->payment_method === 'qris' && $order->isQueued() && !$order->isPaid(),
+            'payment_status'      => $order->payment_status,
+            'payment_state_label' => $order->payment_state_label,
+            'table_number'        => $order->table_number,
+            'updated_at'          => $order->updated_at->diffForHumans(),
         ]);
     }
 }

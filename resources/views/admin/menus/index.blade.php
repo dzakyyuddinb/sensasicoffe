@@ -2,7 +2,7 @@
 
 @section('title', 'Kelola Menu')
 @section('page-title', 'Kelola Menu')
-@section('page-subtitle', 'Daftar menu makanan & minuman')
+@section('page-subtitle', auth()->user()->hasAllDivisions() ? 'Daftar menu makanan & minuman' : 'Daftar menu divisi ' . auth()->user()->divisionLabel())
 
 @section('page-actions')
 <a href="{{ route('admin.menus.create') }}" class="btn btn-primary btn-sm">
@@ -16,11 +16,13 @@
     <form action="{{ route('admin.menus.index') }}" method="GET" style="display:flex;gap:6px">
         <input type="text" name="search" class="form-control" style="flex:1;font-size:0.8rem"
                value="{{ request('search') }}" placeholder="Cari menu...">
-        <select name="type" class="form-control" style="width:110px;font-size:0.78rem">
-            <option value="">Semua</option>
-            <option value="food" {{ request('type') === 'food' ? 'selected' : '' }}>Makanan</option>
-            <option value="drink" {{ request('type') === 'drink' ? 'selected' : '' }}>Minuman</option>
-        </select>
+        @if(auth()->user()->hasAllDivisions())
+            <select name="type" class="form-control" style="width:110px;font-size:0.78rem">
+                <option value="">Semua</option>
+                <option value="food" {{ request('type') === 'food' ? 'selected' : '' }}>Makanan</option>
+                <option value="drink" {{ request('type') === 'drink' ? 'selected' : '' }}>Minuman</option>
+            </select>
+        @endif
         <button type="submit" class="btn btn-outline btn-sm"><i class="fas fa-search"></i></button>
     </form>
 </div>

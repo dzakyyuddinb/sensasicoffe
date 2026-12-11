@@ -492,7 +492,7 @@
                 <img src="/images/logo.png" alt="Sensasi Coffe"
                      onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
                 <span class="admin-brand-text" style="display:none">Sensasi Coffe</span>
-                <span class="admin-role-pill">{{ auth()->user()->role ?? 'Kasir' }}</span>
+                <span class="admin-role-pill">{{ auth()->user()->panel_label }}</span>
             </a>
 
             <div class="admin-top-actions">
@@ -505,7 +505,7 @@
                         <span class="notif-dot" id="notif-dot"></span>
                     </a>
                 @else
-                    <a href="{{ route('admin.settings') }}" class="top-btn" title="Pengaturan PPN & QR Meja">
+                    <a href="{{ route('admin.settings') }}" class="top-btn" title="Pengaturan QRIS & Sistem">
                         <i class="fas fa-gear"></i>
                     </a>
                 @endif
@@ -566,7 +566,7 @@
             </a>
 
             @if(auth()->user()->isAdmin())
-                @php($__pendingCashiers = \App\Models\User::where('role', 'kasir')->where('approval_status', 'pending')->count())
+                @php($__pendingCashiers = \App\Models\User::manageableBy(auth()->user())->where('approval_status', 'pending')->count())
                 <a href="{{ route('admin.menus.index') }}" class="admin-nav-item {{ request()->routeIs('admin.menus.*') ? 'active' : '' }}">
                     <i class="fas fa-utensils"></i>
                     <span>Menu</span>
@@ -577,7 +577,7 @@
                 </a>
                 <a href="{{ route('admin.cashiers.index') }}" class="admin-nav-item {{ request()->routeIs('admin.cashiers.*') ? 'active' : '' }}">
                     <i class="fas fa-users-cog"></i>
-                    <span>Kasir</span>
+                    <span>{{ auth()->user()->isSuperAdmin() ? 'Akun' : 'Kasir' }}</span>
                     @if($__pendingCashiers > 0)
                         <span class="admin-nav-badge" style="background:#5C0D0C">{{ $__pendingCashiers }}</span>
                     @endif

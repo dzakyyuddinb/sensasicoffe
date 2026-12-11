@@ -71,4 +71,42 @@ class Setting extends Model
     {
         return max(1, (int) static::get('table_count', 15));
     }
+
+    // ---------- QRIS Statis GoPay Merchant (per divisi) ----------
+
+    public static function qrisImagePath(string $type): ?string
+    {
+        $path = static::get("qris_{$type}_image");
+
+        return $path ? (string) $path : null;
+    }
+
+    public static function qrisMerchantName(string $type): string
+    {
+        $default = 'Sensasi Coffe - ' . ($type === 'drink' ? 'Minuman' : 'Makanan');
+
+        return (string) static::get("qris_{$type}_name", $default) ?: $default;
+    }
+
+    /** Data QRIS untuk tipe 'food' / 'drink' atau null jika admin belum mengunggah gambar. */
+    public static function qris(string $type): ?array
+    {
+        $path = static::qrisImagePath($type);
+        if (!$path) {
+            return null;
+        }
+
+        return [
+            'path'     => $path,
+            'url'      => route('media.show', ['path' => $path]),
+            'name'     => static::qrisMerchantName($type),
+            'type'     => $type,
+            'label'    => $type === 'drink' ? 'Minuman' : 'Makanan',
+        ];
+    }
+
+    public static function hasQris(string $type): bool
+    {
+        return static::qrisImagePath($type) !== null;
+    }
 }

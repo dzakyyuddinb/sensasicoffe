@@ -304,8 +304,8 @@
                             <label class="payment-card" for="pm-qris">
                                 <div class="payment-icon"><i class="fas fa-qrcode"></i></div>
                                 <div class="payment-info">
-                                    <div class="payment-name">QRIS</div>
-                                    <div class="payment-desc">Scan langsung dengan e-wallet / m-banking</div>
+                                    <div class="payment-name">QRIS (GoPay Merchant)</div>
+                                    <div class="payment-desc">Scan QRIS &amp; konfirmasi pembayaran di halaman berikutnya</div>
                                 </div>
                                 <div class="payment-check"><i class="fas fa-check"></i></div>
                             </label>

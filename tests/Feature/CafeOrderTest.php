@@ -8,6 +8,8 @@ use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CafeOrderTest extends TestCase
@@ -185,7 +187,7 @@ class CafeOrderTest extends TestCase
         $dashboardResponse->assertStatus(200);
         $dashboardResponse->assertSee('Pesanan Hari Ini');
         $dashboardResponse->assertSee('Pendapatan Hari Ini');
-        $dashboardResponse->assertSee('Permintaan Akun Kasir');
+        $dashboardResponse->assertSee('Permintaan Akun');
     }
 
     public function test_customer_can_view_order_status_tracking(): void
@@ -522,10 +524,12 @@ class CafeOrderTest extends TestCase
             ->assertDontSee('kasir123!')
             ->assertSee('Daftar sebagai Kasir');
 
-        // Kasir registers with their own password
+        // Kasir registers with their own password & division
         $this->post(route('admin.register.post'), [
             'name' => 'Kasir Baru',
             'email' => 'kasirbaru@sensasicoffe.com',
+            'role' => 'kasir',
+            'division' => 'food',
             'password' => 'passwordkasir99',
             'password_confirmation' => 'passwordkasir99',
         ])->assertRedirect(route('admin.login'));
@@ -533,6 +537,7 @@ class CafeOrderTest extends TestCase
         $newKasir = User::where('email', 'kasirbaru@sensasicoffe.com')->first();
         $this->assertNotNull($newKasir);
         $this->assertSame('kasir', $newKasir->role);
+        $this->assertSame('food', $newKasir->division);
         $this->assertSame('pending', $newKasir->approval_status);
         $this->assertFalse($newKasir->is_active);
 
@@ -808,84 +813,312 @@ class CafeOrderTest extends TestCase
             ->assertJson(['ok' => false]);
     }
 
-    public function test_midtrans_webhook_verifies_signature_and_marks_qris_order_paid(): void
+    private function fakePng(string $name = 'sample.png'): UploadedFile
     {
-        $serverKey = 'SB-Mid-server-test-key-12345';
-        $signatureSecretKey = 'SB-Mid-server-separate-sig-secret-999';
-        config([
-            'midtrans.server_key' => $serverKey,
-            'midtrans.signature_key' => $signatureSecretKey,
-            'midtrans.accounts.food.server_key' => $serverKey,
-            'midtrans.accounts.food.signature_key' => $signatureSecretKey,
-        ]);
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        return UploadedFile::fake()->createWithContent($name, $png);
+    }
 
-        // 1. Ping test notification dari Midtrans Dashboard -> 200 OK
-        $testOrderId = 'payment_notif_test_12345';
-        $testSig = hash('sha512', $testOrderId . '200' . '10000.00' . $signatureSecretKey);
-        $this->postJson(route('midtrans.notification'), [
-            'order_id' => $testOrderId,
-            'status_code' => '200',
-            'gross_amount' => '10000.00',
-            'signature_key' => $testSig,
-            'transaction_status' => 'settlement',
-        ])->assertOk();
+    public function test_static_qris_upload_customer_submit_and_cashier_verification_workflow(): void
+    {
+        Storage::fake('public');
 
-        // 2. Buat pesanan QRIS (belum lunas, belum masuk kasir)
+        // 1. Admin mengunggah QRIS GoPay Merchant untuk Makanan
+        $qrisFile = $this->fakePng('qris-food.png');
+        $this->actingAs($this->admin, 'web')
+            ->put(route('admin.settings.qris'), [
+                'type' => 'food',
+                'merchant_name' => 'GoPay Sensasi Makanan',
+                'qris_image' => $qrisFile,
+            ])->assertRedirect();
+
+        $qrisFood = Setting::qris('food');
+        $this->assertNotNull($qrisFood);
+        $this->assertSame('GoPay Sensasi Makanan', $qrisFood['name']);
+        Storage::disk('public')->assertExists($qrisFood['path']);
+        $this->get($qrisFood['url'])->assertOk();
+
+        // 2. Customer checkout makanan via QRIS -> langsung ke halaman QRIS Statis
         $this->post('/cart/add', ['menu_id' => $this->foodMenu->id, 'quantity' => 1])->assertOk();
-        $this->post('/checkout', [
+        $checkout = $this->post('/checkout', [
             'customer_name' => 'Rina',
             'table_number' => '4',
             'payment_method' => 'qris',
-        ])->assertRedirect();
+        ]);
 
         $order = Order::where('customer_name', 'Rina')->firstOrFail();
+        $checkout->assertRedirect(route('customer.payment.page', $order->order_code));
         $this->assertFalse($order->isPaid());
         $this->assertNull($order->queued_at);
 
-        $gross = number_format((float) $order->total_amount, 2, '.', '');
+        // Halaman pembayaran menampilkan QRIS GoPay Merchant & tombol Saya Sudah Bayar
+        $this->get(route('customer.payment.page', $order->order_code))
+            ->assertOk()
+            ->assertSee('GoPay Sensasi Makanan')
+            ->assertSee($qrisFood['url'], false)
+            ->assertSee('Saya Sudah Bayar');
 
-        // 3. Signature salah -> 403
-        $this->postJson(route('midtrans.notification'), [
-            'order_id' => $order->order_code,
-            'status_code' => '200',
-            'gross_amount' => $gross,
-            'signature_key' => 'invalid-signature',
-            'transaction_status' => 'settlement',
-            'transaction_id' => 'tx-bad',
-        ])->assertStatus(403);
-        $this->assertFalse($order->fresh()->isPaid());
+        // Belum masuk antrean kasir sebelum customer klik Saya Sudah Bayar
+        $this->actingAs($this->kasir, 'web')
+            ->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertDontSee($order->order_code);
 
-        // 4. Signature valid memakai Signature Secret Key terpisah + settlement -> lunas & masuk antrean kasir
-        $validSig = hash('sha512', $order->order_code . '200' . $gross . $signatureSecretKey);
-        $this->postJson(route('midtrans.notification'), [
-            'order_id' => $order->order_code,
-            'status_code' => '200',
-            'gross_amount' => $gross,
-            'signature_key' => $validSig,
-            'transaction_status' => 'settlement',
-            'transaction_id' => 'tx-ok-999',
-        ])->assertOk();
+        // 3. Customer unggah bukti (opsional) & klik "Saya Sudah Bayar"
+        $proofFile = $this->fakePng('bukti-gopay.png');
+        $this->post(route('customer.payment.confirm', $order->order_code), [
+            'payment_proof' => $proofFile,
+        ])->assertRedirect(route('customer.order.success', $order->order_code));
+
+        $order->refresh();
+        $this->assertNotNull($order->queued_at);
+        $this->assertNotNull($order->payment_submitted_at);
+        $this->assertSame('pending', $order->payment_status);
+        $this->assertNotNull($order->payment_proof);
+        Storage::disk('public')->assertExists($order->payment_proof);
+
+        // Pesanan QRIS yang sudah dikonfirmasi customer TIDAK boleh kedaluwarsa otomatis saat menunggu kasir
+        Order::where('id', $order->id)->update(['created_at' => now()->subMinutes(20)]);
+        Order::expireUnpaid();
+        $this->assertSame('pending', $order->fresh()->status);
+
+        // Halaman sukses customer menampilkan status Menunggu Verifikasi
+        $this->get(route('customer.order.success', $order->order_code))
+            ->assertOk()
+            ->assertSee('Menunggu Verifikasi');
+
+        // 4. Kasir melihat pesanan & bukti bayar, lalu klik Konfirmasi Pembayaran QRIS Lunas
+        $this->actingAs($this->kasir, 'web')
+            ->get(route('admin.orders.show', $order))
+            ->assertOk()
+            ->assertSee('Konfirmasi Pembayaran QRIS Lunas')
+            ->assertSee($order->payment_proof_url, false);
+
+        $this->actingAs($this->kasir, 'web')
+            ->patch(route('admin.orders.cash-paid', $order))
+            ->assertRedirect();
 
         $order->refresh();
         $this->assertTrue($order->isPaid());
-        $this->assertNotNull($order->queued_at);
-        $this->assertSame('tx-ok-999', $order->midtrans_transaction_id);
+        $this->assertSame($this->kasir->id, $order->paid_confirmed_by);
 
-        // 5. Pesanan QRIS yang sudah punya snap token langsung diarahkan ke halaman Snap Checkout Midtrans
-        $unpaid = Order::create([
-            'order_code' => 'ORD-20261201-SNAP',
-            'order_type' => 'food',
-            'customer_name' => 'Bayu',
-            'table_number' => '2',
-            'status' => 'pending',
-            'payment_method' => 'qris',
-            'payment_status' => 'unpaid',
-            'midtrans_snap_token' => 'snap-token-xyz-123',
-            'subtotal' => 25000,
-            'tax' => 2500,
-            'total_amount' => 27500,
+        // Customer kini bisa membuka struk digital
+        $this->get($order->receipt_url)
+            ->assertOk()
+            ->assertSee('LUNAS');
+    }
+
+    public function test_division_isolation_for_kasir_makanan_and_kasir_minuman(): void
+    {
+        $kasirFood = User::create([
+            'name' => 'Kasir Makanan',
+            'email' => 'kasir.makanan@sensasicoffe.com',
+            'password' => bcrypt('password123'),
+            'role' => 'kasir',
+            'division' => 'food',
+            'is_active' => true,
+            'approval_status' => 'approved',
+            'approved_at' => now(),
         ]);
-        $this->get(route('customer.payment.page', $unpaid->order_code))
-            ->assertRedirect('https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-xyz-123');
+
+        $kasirDrink = User::create([
+            'name' => 'Kasir Minuman',
+            'email' => 'kasir.minuman@sensasicoffe.com',
+            'password' => bcrypt('password123'),
+            'role' => 'kasir',
+            'division' => 'drink',
+            'is_active' => true,
+            'approval_status' => 'approved',
+            'approved_at' => now(),
+        ]);
+
+        // Buat pesanan makanan & minuman (terpisah otomatis)
+        $this->post('/cart/add', ['menu_id' => $this->foodMenu->id, 'quantity' => 1])->assertOk();
+        $this->post('/cart/add', ['menu_id' => $this->drinkMenu->id, 'quantity' => 1])->assertOk();
+        $this->post('/checkout', [
+            'customer_name' => 'Hendra',
+            'table_number' => '7',
+            'payment_method' => 'cash',
+        ]);
+
+        $foodOrder = Order::where('order_type', 'food')->firstOrFail();
+        $drinkOrder = Order::where('order_type', 'drink')->firstOrFail();
+
+        // Kasir Makanan hanya lihat pesanan makanan, diblokir 403 di pesanan minuman
+        $this->actingAs($kasirFood, 'web')
+            ->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertSee($foodOrder->order_code)
+            ->assertDontSee($drinkOrder->order_code);
+
+        $this->actingAs($kasirFood, 'web')
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee($foodOrder->order_code)
+            ->assertDontSee($drinkOrder->order_code);
+
+        $this->actingAs($kasirFood, 'web')
+            ->getJson(route('admin.poll.orders'))
+            ->assertOk()
+            ->assertJson(['pending_count' => 1]);
+
+        $this->actingAs($kasirFood, 'web')
+            ->get(route('admin.orders.show', $foodOrder))
+            ->assertOk();
+        $this->actingAs($kasirFood, 'web')
+            ->get(route('admin.orders.show', $drinkOrder))
+            ->assertStatus(403);
+        $this->actingAs($kasirFood, 'web')
+            ->patch(route('admin.orders.update-status', $drinkOrder), ['status' => 'confirmed'])
+            ->assertStatus(403);
+        $this->actingAs($kasirFood, 'web')
+            ->patch(route('admin.orders.cash-paid', $drinkOrder))
+            ->assertStatus(403);
+
+        // Scan QR minuman oleh Kasir Makanan -> 404 dengan pesan jelas divisi lain
+        $this->actingAs($kasirFood, 'web')
+            ->getJson(route('admin.orders.lookup', ['code' => $drinkOrder->order_code]))
+            ->assertStatus(404)
+            ->assertJson(['found' => false]);
+
+        // Kasir Minuman hanya lihat pesanan minuman, diblokir 403 di pesanan makanan
+        $this->actingAs($kasirDrink, 'web')
+            ->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertSee($drinkOrder->order_code)
+            ->assertDontSee($foodOrder->order_code);
+        $this->actingAs($kasirDrink, 'web')
+            ->get(route('admin.orders.show', $foodOrder))
+            ->assertStatus(403);
+        $this->actingAs($kasirDrink, 'web')
+            ->patch(route('admin.orders.cash-paid', $drinkOrder))
+            ->assertRedirect();
+        $this->assertTrue($drinkOrder->fresh()->isPaid());
+    }
+
+    public function test_division_isolation_for_admin_makanan_admin_minuman_and_super_admin(): void
+    {
+        Storage::fake('public');
+
+        // 1. Admin Makanan & Admin Minuman mendaftar lewat web -> status pending
+        $this->post(route('admin.register.post'), [
+            'name' => 'Admin Makanan',
+            'email' => 'admin.makanan@sensasicoffe.com',
+            'role' => 'admin',
+            'division' => 'food',
+            'password' => 'AdminFood123!',
+            'password_confirmation' => 'AdminFood123!',
+        ])->assertRedirect(route('admin.login'));
+
+        $this->post(route('admin.register.post'), [
+            'name' => 'Admin Minuman',
+            'email' => 'admin.minuman@sensasicoffe.com',
+            'role' => 'admin',
+            'division' => 'drink',
+            'password' => 'AdminDrink123!',
+            'password_confirmation' => 'AdminDrink123!',
+        ])->assertRedirect(route('admin.login'));
+
+        $adminFood = User::where('email', 'admin.makanan@sensasicoffe.com')->firstOrFail();
+        $adminDrink = User::where('email', 'admin.minuman@sensasicoffe.com')->firstOrFail();
+        $this->assertSame('admin', $adminFood->role);
+        $this->assertSame('food', $adminFood->division);
+        $this->assertSame('pending', $adminFood->approval_status);
+
+        // Super Admin menyetujui keduanya
+        $this->actingAs($this->admin, 'web')
+            ->patch(route('admin.cashiers.approve', $adminFood))
+            ->assertRedirect();
+        $this->actingAs($this->admin, 'web')
+            ->patch(route('admin.cashiers.approve', $adminDrink))
+            ->assertRedirect();
+        $this->assertTrue($adminFood->fresh()->isApproved());
+        $this->assertTrue($adminDrink->fresh()->isApproved());
+
+        // Buat Kasir Makanan (pending) & Kasir Minuman (pending)
+        $kasirFoodPending = User::create([
+            'name' => 'Calon Kasir Makanan',
+            'email' => 'calon.food@sensasicoffe.com',
+            'password' => bcrypt('password123'),
+            'role' => 'kasir',
+            'division' => 'food',
+            'is_active' => false,
+            'approval_status' => 'pending',
+        ]);
+        $kasirDrinkPending = User::create([
+            'name' => 'Calon Kasir Minuman',
+            'email' => 'calon.drink@sensasicoffe.com',
+            'password' => bcrypt('password123'),
+            'role' => 'kasir',
+            'division' => 'drink',
+            'is_active' => false,
+            'approval_status' => 'pending',
+        ]);
+
+        // 2. Admin Makanan: hanya lihat menu/kategori/kasir Makanan
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->get(route('admin.menus.index'))
+            ->assertOk()
+            ->assertSee('Nasi Goreng Spesial')
+            ->assertDontSee('Kopi Susu Gula Aren');
+
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->get(route('admin.categories.index'))
+            ->assertOk()
+            ->assertSee('Makanan Utama')
+            ->assertDontSee('Kopi');
+
+        // Admin Makanan BISA toggle menu makanan, upload QRIS makanan, dan setujui Kasir Makanan
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->patchJson(route('admin.menus.toggle', $this->foodMenu))
+            ->assertOk();
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->put(route('admin.settings.qris'), [
+                'type' => 'food',
+                'merchant_name' => 'QRIS Dapur',
+                'qris_image' => $this->fakePng('food.png'),
+            ])->assertRedirect();
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->patch(route('admin.cashiers.approve', $kasirFoodPending))
+            ->assertRedirect();
+        $this->assertTrue($kasirFoodPending->fresh()->isApproved());
+
+        // Admin Makanan DIBLOKIR (403) pada aset divisi Minuman, akun Admin lain, PPN global, & QR Meja
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->get(route('admin.menus.edit', $this->drinkMenu))
+            ->assertStatus(403);
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->patchJson(route('admin.menus.toggle', $this->drinkMenu))
+            ->assertStatus(403);
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->get(route('admin.categories.edit', $this->drinkCat))
+            ->assertStatus(403);
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->post(route('admin.categories.store'), ['name' => 'Teh', 'type' => 'drink'])
+            ->assertStatus(403);
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->put(route('admin.settings.qris'), ['type' => 'drink', 'merchant_name' => 'Hack'])
+            ->assertStatus(403);
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->patch(route('admin.cashiers.approve', $kasirDrinkPending))
+            ->assertStatus(403);
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->patch(route('admin.cashiers.toggle', $adminDrink))
+            ->assertStatus(403);
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->put(route('admin.settings.update'), ['tax_rate' => 11])
+            ->assertStatus(403);
+        $this->actingAs($adminFood->fresh(), 'web')
+            ->get(route('admin.tables'))
+            ->assertStatus(403);
+
+        // 3. Admin Minuman bisa setujui Kasir Minuman & kelola QRIS Minuman, diblokir di Makanan
+        $this->actingAs($adminDrink->fresh(), 'web')
+            ->patch(route('admin.cashiers.approve', $kasirDrinkPending))
+            ->assertRedirect();
+        $this->assertTrue($kasirDrinkPending->fresh()->isApproved());
+        $this->actingAs($adminDrink->fresh(), 'web')
+            ->get(route('admin.menus.edit', $this->foodMenu))
+            ->assertStatus(403);
     }
 }

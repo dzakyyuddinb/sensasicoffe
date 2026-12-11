@@ -62,6 +62,24 @@
 
         .field-error { color: #FFE08A; font-size: 0.74rem; margin-top: 4px; }
 
+        /* Pilihan Peran & Divisi */
+        .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .choice-grid input { position: absolute; opacity: 0; pointer-events: none; }
+        .choice-opt { position: relative; }
+        .choice-card {
+            display: flex; align-items: center; justify-content: center; gap: 7px;
+            padding: 10px 8px; border-radius: 10px; cursor: pointer;
+            background: #8F1805; border: 1.5px solid rgba(255,227,221,0.35);
+            color: #FFFFFF; font-weight: 700; font-size: 0.84rem;
+            transition: all 0.18s ease;
+        }
+        .choice-card:hover { border-color: #FFFFFF; background: #751304; }
+        .choice-opt input:checked + .choice-card {
+            background: #FFFFFF; color: #5C0D0C; border: 2px solid #16A34A;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+        }
+        .choice-hint { font-size: 0.7rem; color: #FFD2C8; margin-top: 5px; line-height: 1.35; }
+
         .submit-btn {
             width: 100%;
             background: #5C0D0C;
@@ -98,25 +116,56 @@
             <img src="/images/logo.png" alt="Sensasi Coffe" style="height:44px;object-fit:contain;margin-bottom:4px"
                  onerror="this.style.display='none'">
             <h1>Sensasi Coffe</h1>
-            <p>Pendaftaran Akun Kasir</p>
+            <p>Pendaftaran Akun Kasir / Admin Divisi</p>
         </div>
 
         <div class="reg-card">
-            <div class="reg-title"><i class="fas fa-user-plus"></i> Ajukan Akun Kasir</div>
+            <div class="reg-title"><i class="fas fa-user-plus"></i> Ajukan Akun Baru</div>
             <div class="reg-note">
                 <i class="fas fa-info-circle"></i>
-                Anda menentukan password sendiri. Setelah mendaftar, akun akan aktif setelah disetujui oleh <strong>Admin</strong>.
+                Pilih peran &amp; divisi yang diminta. Anda menentukan password sendiri. Akun aktif setelah disetujui oleh <strong>Super Admin</strong> (atau <strong>Admin</strong> divisi yang sama untuk akun Kasir).
             </div>
 
             <form action="{{ route('admin.register.post') }}" method="POST">
                 @csrf
 
                 <div class="form-group">
+                    <label class="form-label">Daftar Sebagai</label>
+                    <div class="choice-grid">
+                        <label class="choice-opt">
+                            <input type="radio" name="role" value="kasir" {{ old('role', 'kasir') === 'kasir' ? 'checked' : '' }}>
+                            <span class="choice-card"><i class="fas fa-cash-register"></i> Kasir</span>
+                        </label>
+                        <label class="choice-opt">
+                            <input type="radio" name="role" value="admin" {{ old('role') === 'admin' ? 'checked' : '' }}>
+                            <span class="choice-card"><i class="fas fa-user-shield"></i> Admin</span>
+                        </label>
+                    </div>
+                    @error('role') <div class="field-error">{{ $message }}</div> @enderror
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Divisi yang Diminta</label>
+                    <div class="choice-grid">
+                        <label class="choice-opt">
+                            <input type="radio" name="division" value="food" {{ old('division') === 'food' ? 'checked' : '' }} required>
+                            <span class="choice-card"><i class="fas fa-utensils"></i> Makanan</span>
+                        </label>
+                        <label class="choice-opt">
+                            <input type="radio" name="division" value="drink" {{ old('division') === 'drink' ? 'checked' : '' }}>
+                            <span class="choice-card"><i class="fas fa-mug-hot"></i> Minuman</span>
+                        </label>
+                    </div>
+                    <div class="choice-hint">Akun hanya bisa mengelola &amp; memproses pesanan sesuai divisi yang disetujui.</div>
+                    @error('division') <div class="field-error">{{ $message }}</div> @enderror
+                </div>
+
+                <div class="form-group">
                     <label class="form-label">Nama Lengkap</label>
                     <div class="input-wrap">
                         <i class="fas fa-user"></i>
                         <input type="text" name="name" class="form-control"
-                               placeholder="Nama kasir" value="{{ old('name') }}" required autofocus>
+                               placeholder="Nama lengkap" value="{{ old('name') }}" required autofocus>
                     </div>
                     @error('name') <div class="field-error">{{ $message }}</div> @enderror
                 </div>

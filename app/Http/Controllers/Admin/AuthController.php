@@ -49,12 +49,12 @@ class AuthController extends Controller
 
             if ($user->isPendingApproval()) {
                 Auth::logout();
-                return back()->withErrors(['email' => 'Akun kasir Anda masih menunggu persetujuan Admin.'])->onlyInput('email', 'login_as');
+                return back()->withErrors(['email' => 'Akun Anda masih menunggu persetujuan Admin.'])->onlyInput('email', 'login_as');
             }
 
             if ($user->isRejected()) {
                 Auth::logout();
-                return back()->withErrors(['email' => 'Permintaan akun kasir Anda ditolak oleh Admin.'])->onlyInput('email', 'login_as');
+                return back()->withErrors(['email' => 'Permintaan akun Anda ditolak oleh Admin.'])->onlyInput('email', 'login_as');
             }
 
             if (!$user->is_active) {
@@ -86,23 +86,33 @@ class AuthController extends Controller
             'name'     => 'required|string|max:100',
             'email'    => 'required|email|max:150|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
+            'role'     => 'nullable|in:kasir,admin',
+            'division' => 'required|in:food,drink',
         ], [
             'email.unique'       => 'Email ini sudah terdaftar.',
             'password.min'       => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'division.required'  => 'Pilih divisi Makanan atau Minuman.',
+            'division.in'        => 'Divisi harus Makanan atau Minuman.',
         ]);
+
+        $role = $validated['role'] ?? 'kasir';
 
         User::create([
             'name'            => $validated['name'],
             'email'           => strtolower($validated['email']),
             'password'        => Hash::make($validated['password']),
-            'role'            => 'kasir',
+            'role'            => $role,
+            'division'        => $validated['division'],
             'approval_status' => 'pending',
             'is_active'       => false,
         ]);
 
+        $roleLabel = $role === 'admin' ? 'Admin' : 'Kasir';
+        $divLabel = $validated['division'] === 'drink' ? 'Minuman' : 'Makanan';
+
         return redirect()->route('admin.login')
-            ->with('success', 'Permintaan akun kasir berhasil dikirim. Tunggu persetujuan Admin sebelum login.');
+            ->with('success', "Permintaan akun {$roleLabel} divisi {$divLabel} berhasil dikirim. Tunggu persetujuan sebelum login.");
     }
 
     public function logout(Request $request)

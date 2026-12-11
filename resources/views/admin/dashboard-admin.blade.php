@@ -1,8 +1,8 @@
 @extends('layouts.admin')
 
 @section('title', 'Dashboard Admin')
-@section('page-title', 'Dashboard Admin')
-@section('page-subtitle', 'Hai, ' . auth()->user()->name)
+@section('page-title', auth()->user()->isSuperAdmin() ? 'Dashboard Super Admin' : 'Dashboard Admin ' . auth()->user()->divisionLabel())
+@section('page-subtitle', 'Hai, ' . auth()->user()->name . ' • ' . (auth()->user()->isSuperAdmin() ? 'Semua Divisi' : 'Divisi ' . auth()->user()->divisionLabel()))
 
 @section('content')
 <!-- Statistik Read-Only -->
@@ -50,33 +50,49 @@
         <i class="fas fa-tags" style="font-size:1.1rem;color:var(--primary-light)"></i>
         <div>
             <div style="font-weight:700;font-size:0.82rem">Kategori</div>
-            <div style="font-size:0.68rem;color:var(--text-muted)">Makanan &amp; Minuman</div>
-        </div>
-    </a>
-    <a href="{{ route('admin.tables') }}" class="card" style="margin-bottom:0;padding:0.75rem 0.85rem;text-decoration:none;color:inherit;display:flex;align-items:center;gap:8px">
-        <i class="fas fa-qrcode" style="font-size:1.1rem;color:var(--primary-light)"></i>
-        <div>
-            <div style="font-weight:700;font-size:0.82rem">QR Meja</div>
-            <div style="font-size:0.68rem;color:var(--text-muted)">{{ \App\Models\Setting::tableCount() }} meja</div>
+            <div style="font-size:0.68rem;color:var(--text-muted)">{{ auth()->user()->hasAllDivisions() ? 'Makanan & Minuman' : 'Divisi ' . auth()->user()->divisionLabel() }}</div>
         </div>
     </a>
     <a href="{{ route('admin.settings') }}" class="card" style="margin-bottom:0;padding:0.75rem 0.85rem;text-decoration:none;color:inherit;display:flex;align-items:center;gap:8px">
-        <i class="fas fa-percent" style="font-size:1.1rem;color:var(--primary-light)"></i>
+        <i class="fas fa-qrcode" style="font-size:1.1rem;color:var(--primary-light)"></i>
         <div>
-            <div style="font-weight:700;font-size:0.82rem">Pengaturan PPN</div>
-            <div style="font-size:0.68rem;color:var(--text-muted)">{{ \App\Models\Setting::taxEnabled() ? 'Aktif (' . rtrim(rtrim(number_format(\App\Models\Setting::taxRate(), 2, '.', ''), '0'), '.') . '%)' : 'Nonaktif (Gratis)' }}</div>
+            <div style="font-weight:700;font-size:0.82rem">{{ auth()->user()->isSuperAdmin() ? 'QRIS & PPN' : 'QRIS GoPay' }}</div>
+            @php
+                $qrisReady = auth()->user()->isSuperAdmin()
+                    ? (\App\Models\Setting::hasQris('food') && \App\Models\Setting::hasQris('drink'))
+                    : \App\Models\Setting::hasQris(auth()->user()->restrictedType() ?? 'food');
+            @endphp
+            <div style="font-size:0.68rem;color:var(--text-muted)">{{ $qrisReady ? 'QRIS siap dipakai' : 'Unggah QRIS statis' }}</div>
         </div>
     </a>
+    @if(auth()->user()->isSuperAdmin())
+        <a href="{{ route('admin.tables') }}" class="card" style="margin-bottom:0;padding:0.75rem 0.85rem;text-decoration:none;color:inherit;display:flex;align-items:center;gap:8px">
+            <i class="fas fa-table" style="font-size:1.1rem;color:var(--primary-light)"></i>
+            <div>
+                <div style="font-weight:700;font-size:0.82rem">QR Meja</div>
+                <div style="font-size:0.68rem;color:var(--text-muted)">{{ \App\Models\Setting::tableCount() }} meja</div>
+            </div>
+        </a>
+    @else
+        <a href="{{ route('admin.cashiers.index') }}" class="card" style="margin-bottom:0;padding:0.75rem 0.85rem;text-decoration:none;color:inherit;display:flex;align-items:center;gap:8px">
+            <i class="fas fa-users-cog" style="font-size:1.1rem;color:var(--primary-light)"></i>
+            <div>
+                <div style="font-weight:700;font-size:0.82rem">Kelola Kasir</div>
+                <div style="font-size:0.68rem;color:var(--text-muted)">Divisi {{ auth()->user()->divisionLabel() }}</div>
+            </div>
+        </a>
+    @endif
 </div>
 
-<!-- Permintaan Akun Kasir Menunggu Approval -->
+<!-- Permintaan Akun Menunggu Approval -->
 <div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem">
         <h2 style="font-size:0.92rem;font-weight:700">
-            <i class="fas fa-user-clock" style="color:var(--primary-light);margin-right:5px"></i> Permintaan Akun Kasir
+            <i class="fas fa-user-clock" style="color:var(--primary-light);margin-right:5px"></i>
+            {{ auth()->user()->isSuperAdmin() ? 'Permintaan Akun (Admin & Kasir)' : 'Permintaan Akun Kasir' }}
         </h2>
         <a href="{{ route('admin.cashiers.index') }}" style="color:var(--primary-light);font-size:0.75rem;text-decoration:none;font-weight:700">
-            Kelola Kasir <i class="fas fa-arrow-right" style="font-size:0.65rem"></i>
+            {{ auth()->user()->isSuperAdmin() ? 'Kelola Akun' : 'Kelola Kasir' }} <i class="fas fa-arrow-right" style="font-size:0.65rem"></i>
         </a>
     </div>
 
@@ -86,14 +102,19 @@
                 <div>
                     <div style="font-weight:700;font-size:0.88rem">{{ $cashier->name }}</div>
                     <div style="font-size:0.74rem;color:var(--text-muted)">{{ $cashier->email }}</div>
-                    <div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px">Daftar {{ $cashier->created_at->diffForHumans() }}</div>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">
+                        <span class="badge {{ $cashier->role === 'admin' ? 'badge-purple' : 'badge-blue' }}" style="font-size:0.62rem">
+                            {{ $cashier->panel_label }}
+                        </span>
+                        <span style="font-size:0.68rem;color:var(--text-muted)">Daftar {{ $cashier->created_at->diffForHumans() }}</span>
+                    </div>
                 </div>
                 <span class="badge badge-yellow" style="font-size:0.65rem">Menunggu</span>
             </div>
             <div style="display:flex;gap:6px;margin-top:8px">
                 <form action="{{ route('admin.cashiers.approve', $cashier) }}" method="POST" style="flex:1">
                     @csrf @method('PATCH')
-                    <button type="submit" class="btn btn-success btn-sm" style="width:100%" onclick="return confirm('Setujui akun kasir {{ addslashes($cashier->name) }}?')">
+                    <button type="submit" class="btn btn-success btn-sm" style="width:100%" onclick="return confirm('Setujui akun {{ addslashes($cashier->panel_label) }} {{ addslashes($cashier->name) }}?')">
                         <i class="fas fa-check"></i> Setujui
                     </button>
                 </form>
@@ -108,7 +129,7 @@
     @empty
         <div style="text-align:center;padding:1.25rem 0.75rem;color:var(--text-muted);font-size:0.8rem">
             <i class="fas fa-check-circle" style="font-size:1.5rem;color:var(--success);display:block;margin-bottom:4px"></i>
-            Tidak ada permintaan akun kasir yang menunggu persetujuan.
+            Tidak ada permintaan akun yang menunggu persetujuan.
         </div>
     @endforelse
 </div>

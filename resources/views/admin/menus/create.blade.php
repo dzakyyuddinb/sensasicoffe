@@ -54,9 +54,10 @@
             </div>
             <div class="form-group" style="margin-bottom:0">
                 <label class="form-label">Satuan <span style="color:var(--danger)">*</span></label>
+                @php $defaultUnit = auth()->user()->restrictedType() === 'drink' ? 'gelas' : 'porsi'; @endphp
                 <select name="stock_unit" class="form-control" id="stock-unit-select">
-                    <option value="porsi" {{ old('stock_unit', $menu->stock_unit ?? 'porsi') === 'porsi' ? 'selected' : '' }}>Porsi</option>
-                    <option value="gelas" {{ old('stock_unit', $menu->stock_unit ?? '') === 'gelas' ? 'selected' : '' }}>Gelas</option>
+                    <option value="porsi" {{ old('stock_unit', $menu->stock_unit ?? $defaultUnit) === 'porsi' ? 'selected' : '' }}>Porsi</option>
+                    <option value="gelas" {{ old('stock_unit', $menu->stock_unit ?? $defaultUnit) === 'gelas' ? 'selected' : '' }}>Gelas</option>
                 </select>
                 @error('stock_unit') <div class="form-error">{{ $message }}</div> @enderror
             </div>

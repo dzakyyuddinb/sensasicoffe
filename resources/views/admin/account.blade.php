@@ -9,7 +9,7 @@
     <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">INFORMASI AKUN</div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
         <div style="font-weight:800;font-size:0.98rem">{{ $user->name }}</div>
-        <span class="admin-role-pill">{{ strtoupper($user->role) }}</span>
+        <span class="admin-role-pill">{{ $user->panel_label }}</span>
     </div>
     <div style="font-size:0.8rem;color:var(--text-muted)">{{ $user->email }}</div>
 </div>

@@ -11,29 +11,48 @@ use Illuminate\Support\Str;
 
 class MenuController extends Controller
 {
+    private function authorizeMenu(Menu $menu): void
+    {
+        $menu->loadMissing('category');
+        if (!auth()->user()->canAccessType($menu->category?->type)) {
+            abort(403, 'Anda tidak memiliki akses ke menu divisi lain.');
+        }
+    }
+
     public function index(Request $request)
     {
+        $restrictedType = auth()->user()->restrictedType();
         $query = Menu::with('category')->latest();
 
+        if ($restrictedType) {
+            $query->whereHas('category', fn($q) => $q->where('type', $restrictedType));
+        } elseif ($request->filled('type')) {
+            $query->whereHas('category', fn($q) => $q->where('type', $request->type));
+        }
         if ($request->filled('category')) {
             $query->where('category_id', $request->category);
-        }
-        if ($request->filled('type')) {
-            $query->whereHas('category', fn($q) => $q->where('type', $request->type));
         }
         if ($request->filled('search')) {
             $query->where('name', 'like', '%' . $request->search . '%');
         }
 
         $menus = $query->paginate(20)->withQueryString();
-        $categories = Category::active()->orderBy('name')->get();
+        $categoriesQuery = Category::active()->orderBy('name');
+        if ($restrictedType) {
+            $categoriesQuery->where('type', $restrictedType);
+        }
+        $categories = $categoriesQuery->get();
 
         return view('admin.menus.index', compact('menus', 'categories'));
     }
 
     public function create()
     {
-        $categories = Category::active()->orderBy('type')->orderBy('name')->get();
+        $categoriesQuery = Category::active()->orderBy('type')->orderBy('name');
+        if ($restrictedType = auth()->user()->restrictedType()) {
+            $categoriesQuery->where('type', $restrictedType);
+        }
+        $categories = $categoriesQuery->get();
         return view('admin.menus.create', compact('categories'));
     }
 
@@ -51,6 +70,11 @@ class MenuController extends Controller
             'is_featured'  => 'boolean',
         ]);
 
+        $category = Category::findOrFail($validated['category_id']);
+        if (!auth()->user()->canAccessType($category->type)) {
+            abort(403, 'Anda hanya dapat menambahkan menu untuk divisi Anda.');
+        }
+
         $validated['slug'] = Str::slug($validated['name']);
         $validated['is_available'] = $request->boolean('is_available', true);
         $validated['is_featured']  = $request->boolean('is_featured', false);
@@ -66,12 +90,20 @@ class MenuController extends Controller
 
     public function edit(Menu $menu)
     {
-        $categories = Category::active()->orderBy('type')->orderBy('name')->get();
+        $this->authorizeMenu($menu);
+
+        $categoriesQuery = Category::active()->orderBy('type')->orderBy('name');
+        if ($restrictedType = auth()->user()->restrictedType()) {
+            $categoriesQuery->where('type', $restrictedType);
+        }
+        $categories = $categoriesQuery->get();
         return view('admin.menus.edit', compact('menu', 'categories'));
     }
 
     public function update(Request $request, Menu $menu)
     {
+        $this->authorizeMenu($menu);
+
         $validated = $request->validate([
             'name'         => 'required|string|max:100',
             'category_id'  => 'required|exists:categories,id',
@@ -83,6 +115,11 @@ class MenuController extends Controller
             'is_available' => 'boolean',
             'is_featured'  => 'boolean',
         ]);
+
+        $category = Category::findOrFail($validated['category_id']);
+        if (!auth()->user()->canAccessType($category->type)) {
+            abort(403, 'Anda hanya dapat memindahkan menu ke kategori divisi Anda.');
+        }
 
         $validated['is_available'] = $request->boolean('is_available');
         $validated['is_featured']  = $request->boolean('is_featured');
@@ -101,6 +138,8 @@ class MenuController extends Controller
 
     public function destroy(Menu $menu)
     {
+        $this->authorizeMenu($menu);
+
         if ($menu->image) {
             Storage::disk('public')->delete($menu->image);
         }
@@ -111,6 +150,8 @@ class MenuController extends Controller
 
     public function toggleAvailability(Menu $menu)
     {
+        $this->authorizeMenu($menu);
+
         $menu->update(['is_available' => !$menu->is_available]);
         return response()->json([
             'success'      => true,
@@ -120,6 +161,8 @@ class MenuController extends Controller
 
     public function updateStock(Request $request, Menu $menu)
     {
+        $this->authorizeMenu($menu);
+
         $request->validate(['stock' => 'required|integer|min:0']);
         $menu->update(['stock' => $request->stock]);
         return response()->json(['success' => true, 'stock' => $menu->fresh()->stock]);

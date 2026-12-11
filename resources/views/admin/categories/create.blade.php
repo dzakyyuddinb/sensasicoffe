@@ -20,15 +20,18 @@
 
         <div class="form-group">
             <label class="form-label">Tipe Kategori <span style="color:var(--danger)">*</span></label>
-            <select name="type" class="form-control" required>
-                <option value="">Pilih Tipe</option>
-                <option value="food" {{ old('type', $category->type ?? '') === 'food' ? 'selected' : '' }}>Makanan</option>
-                <option value="drink" {{ old('type', $category->type ?? '') === 'drink' ? 'selected' : '' }}>Minuman</option>
-            </select>
+            @if(auth()->user()->restrictedType())
+                @php $lockedType = auth()->user()->restrictedType(); @endphp
+                <input type="hidden" name="type" value="{{ $lockedType }}">
+                <input type="text" class="form-control" value="{{ $lockedType === 'food' ? 'Makanan' : 'Minuman' }} (Divisi Anda)" readonly style="opacity:0.8;cursor:not-allowed">
+            @else
+                <select name="type" class="form-control" required>
+                    <option value="">Pilih Tipe</option>
+                    <option value="food" {{ old('type', $category->type ?? '') === 'food' ? 'selected' : '' }}>Makanan</option>
+                    <option value="drink" {{ old('type', $category->type ?? '') === 'drink' ? 'selected' : '' }}>Minuman</option>
+                </select>
+            @endif
             @error('type') <div class="form-error">{{ $message }}</div> @enderror
-        </div>
-
-
         </div>
 
         <div class="form-group">

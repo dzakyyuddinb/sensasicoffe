@@ -11,8 +11,14 @@
             {{ $order->status_label }}
         </span>
         <div style="margin-top:8px">
-            <span class="badge {{ $order->isPaid() ? 'badge-green' : 'badge-yellow' }}" style="font-size:0.75rem">
-                {!! $order->isPaid() ? '<i class="fas fa-check-circle"></i> Pembayaran Lunas' : '<i class="fas fa-hourglass-half"></i> Belum Dibayar' !!}
+            <span class="badge {{ $order->isPaid() ? 'badge-green' : ($order->payment_method === 'qris' ? 'badge-blue' : 'badge-yellow') }}" style="font-size:0.75rem">
+                @if($order->isPaid())
+                    <i class="fas fa-check-circle"></i> Pembayaran Lunas
+                @elseif($order->payment_method === 'qris')
+                    <i class="fas fa-qrcode"></i> QRIS &bull; Menunggu Verifikasi
+                @else
+                    <i class="fas fa-hourglass-half"></i> Tunai &bull; Belum Dibayar
+                @endif
             </span>
         </div>
     </div>
@@ -87,14 +93,39 @@
         <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">PEMBAYARAN</div>
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem">
             <span>Metode: <strong>{{ $order->payment_method_label }}</strong></span>
-            <span class="badge {{ $order->isPaid() ? 'badge-green' : 'badge-yellow' }}">
-                {{ $order->isPaid() ? 'Lunas' : 'Belum Bayar' }}
+            <span class="badge {{ $order->isPaid() ? 'badge-green' : ($order->payment_method === 'qris' ? 'badge-blue' : 'badge-yellow') }}">
+                {{ $order->isPaid() ? 'Lunas' : ($order->payment_method === 'qris' ? 'Menunggu Verifikasi' : 'Belum Bayar') }}
             </span>
         </div>
 
-        @if($order->payment_method === 'cash' && !$order->isPaid() && !$order->isCancelled())
-            <button class="btn btn-success" onclick="confirmCashPaid()" style="width:100%;margin-top:10px">
-                <i class="fas fa-money-bill-wave"></i> Terima Pembayaran Tunai ({{ $order->formatted_total }})
+        @if($order->payment_method === 'qris' && $order->payment_submitted_at)
+            <div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px">
+                <i class="fas fa-clock"></i> Pelanggan konfirmasi bayar: {{ $order->payment_submitted_at->format('d/m/Y H:i') }} WIB
+            </div>
+        @endif
+
+        @if($order->payment_proof_url)
+            <div style="margin-top:10px;padding:8px;background:var(--card2);border-radius:10px;border:1px solid rgba(255,227,221,0.2)">
+                <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">
+                    <i class="fas fa-image"></i> BUKTI PEMBAYARAN QRIS
+                </div>
+                <a href="{{ $order->payment_proof_url }}" target="_blank" rel="noopener" style="display:block;text-align:center">
+                    <img src="{{ $order->payment_proof_url }}" alt="Bukti pembayaran"
+                         style="max-width:100%;max-height:240px;border-radius:8px;object-fit:contain;background:#fff">
+                </a>
+                <div style="font-size:0.68rem;color:var(--text-muted);text-align:center;margin-top:4px">
+                    Ketuk gambar untuk memperbesar
+                </div>
+            </div>
+        @endif
+
+        @if(in_array($order->payment_method, ['cash', 'qris'], true) && !$order->isPaid() && !$order->isCancelled())
+            <button class="btn btn-success" onclick="confirmPaymentPaid()" style="width:100%;margin-top:10px">
+                @if($order->payment_method === 'qris')
+                    <i class="fas fa-check-circle"></i> Konfirmasi Pembayaran QRIS Lunas ({{ $order->formatted_total }})
+                @else
+                    <i class="fas fa-money-bill-wave"></i> Terima Pembayaran Tunai ({{ $order->formatted_total }})
+                @endif
             </button>
         @elseif($order->isPaid())
             <a href="{{ $order->receipt_url }}" target="_blank" class="btn btn-outline btn-sm"
@@ -176,8 +207,11 @@
             form.submit();
         }
 
-        function confirmCashPaid() {
-            if (!confirm('Konfirmasi pembayaran tunai {{ $order->formatted_total }} sudah diterima?')) return;
+        function confirmPaymentPaid() {
+            const msg = @json($order->payment_method === 'qris'
+                ? 'Pastikan dana ' . $order->formatted_total . ' sudah masuk di aplikasi GoPay Merchant. Konfirmasi pembayaran QRIS lunas?'
+                : 'Konfirmasi pembayaran tunai ' . $order->formatted_total . ' sudah diterima?');
+            if (!confirm(msg)) return;
             document.getElementById('cash-form').submit();
         }
     </script>
