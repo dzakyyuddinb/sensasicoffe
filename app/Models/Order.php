@@ -80,7 +80,9 @@ class Order extends Model
     {
         DB::transaction(function () {
             foreach ($this->items as $item) {
-                Menu::where('id', $item->menu_id)->increment('stock', $item->quantity);
+                if ($item->menu_id) {
+                    Menu::where('id', $item->menu_id)->increment('stock', $item->quantity);
+                }
             }
             $this->forceFill(['stock_deducted' => false])->saveQuietly();
         });
@@ -91,6 +93,9 @@ class Order extends Model
     {
         DB::transaction(function () {
             foreach ($this->items as $item) {
+                if (!$item->menu_id) {
+                    continue;
+                }
                 $menu = Menu::lockForUpdate()->find($item->menu_id);
                 if ($menu) {
                     $menu->update(['stock' => max(0, $menu->stock - $item->quantity)]);

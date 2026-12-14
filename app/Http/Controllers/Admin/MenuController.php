@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Menu;
 use App\Models\Category;
+use App\Models\OrderItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -140,10 +142,20 @@ class MenuController extends Controller
     {
         $this->authorizeMenu($menu);
 
-        if ($menu->image) {
-            Storage::disk('public')->delete($menu->image);
+        $imagePath = $menu->image;
+
+        DB::transaction(function () use ($menu) {
+            OrderItem::where('menu_id', $menu->id)->update(['menu_id' => null]);
+            $menu->delete();
+        });
+
+        if ($imagePath) {
+            try {
+                Storage::disk('public')->delete($imagePath);
+            } catch (\Throwable $e) {
+                // Abaikan jika file gambar sudah tidak ada di storage
+            }
         }
-        $menu->delete();
 
         return back()->with('success', 'Menu berhasil dihapus.');
     }

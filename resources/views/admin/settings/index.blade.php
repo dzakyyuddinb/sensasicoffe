@@ -2,7 +2,7 @@
 
 @section('title', 'Pengaturan')
 @section('page-title', 'Pengaturan')
-@section('page-subtitle', $isSuperAdmin ? 'QRIS GoPay Merchant, PPN & QR meja' : 'QRIS GoPay Merchant divisi ' . auth()->user()->divisionLabel())
+@section('page-subtitle', $isSuperAdmin ? 'QRIS, PPN & QR meja' : 'QRIS divisi ' . auth()->user()->divisionLabel())
 
 @section('content')
 @php
@@ -35,7 +35,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:0.35rem">
             <div style="font-weight:800;font-size:0.95rem">
                 <i class="fas fa-qrcode" style="color:var(--primary-light)"></i>
-                QRIS GoPay Merchant &bull; {{ $slot['label'] }}
+                QRIS &bull; {{ $slot['label'] }}
             </div>
             @if($slot['data'])
                 <span class="badge badge-green" style="font-size:0.65rem">Aktif</span>
@@ -44,7 +44,7 @@
             @endif
         </div>
         <p style="font-size:0.74rem;color:var(--text-muted);margin-bottom:0.85rem;line-height:1.45">
-            Unggah gambar QRIS statis GoPay Merchant untuk pesanan <strong>{{ $slot['label'] }}</strong>. Pelanggan akan memindai gambar ini saat pembayaran QRIS.
+            Unggah gambar QRIS untuk pesanan <strong>{{ $slot['label'] }}</strong>. Pelanggan akan memindai gambar ini saat pembayaran QRIS.
         </p>
 
         @if($slot['data'])
@@ -56,7 +56,7 @@
         @endif
 
         <div class="form-group">
-            <label class="form-label">Nama Merchant (opsional)</label>
+            <label class="form-label">Nama QRIS (opsional)</label>
             <input type="text" name="merchant_name" class="form-control"
                    value="{{ old('type') === $slot['type'] ? old('merchant_name', $slot['name']) : $slot['name'] }}"
                    placeholder="Contoh: Sensasi Coffe - {{ $slot['label'] }}">

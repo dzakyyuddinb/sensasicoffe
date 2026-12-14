@@ -326,6 +326,20 @@
             <div style="font-size:0.75rem;margin-top:2px">@if($order->payment_method !== 'cash' && $order->payment_status === 'failed')Waktu pembayaran habis atau pembayaran gagal. Silakan buat pesanan baru.@else Silakan hubungi kasir atau buat pesanan baru.@endif</div>
         </div>
     @else
+        @if(!empty($nextUnpaidOrder))
+            @php $nextLabel = $nextUnpaidOrder->order_type === 'drink' ? 'Minuman' : 'Makanan'; @endphp
+            <div style="background:#7A1404;border:1.5px solid #86EFAC;border-radius:12px;padding:10px 12px;margin-bottom:0.85rem;text-align:center">
+                <div style="font-size:0.75rem;color:#FFE3DD;margin-bottom:8px">
+                    <i class="fas fa-qrcode" style="color:#86EFAC"></i>
+                    Pesanan <strong>{{ $nextLabel }}</strong> ({{ $nextUnpaidOrder->order_code }}) belum dibayar.
+                </div>
+                <a href="{{ route('customer.payment.page', $nextUnpaidOrder->order_code) }}" class="btn"
+                   style="width:100%;background:#15803D;color:#FFFFFF;border:1.5px solid #86EFAC;font-weight:800;font-size:0.82rem">
+                    <i class="fas fa-qrcode"></i> Lanjut Bayar QRIS {{ $nextLabel }} ({{ $nextUnpaidOrder->formatted_total }})
+                </a>
+            </div>
+        @endif
+
         @if($order->isAwaitingPayment())
             <div id="awaiting-payment-banner" style="background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.25);border-radius:12px;padding:10px 12px;margin-bottom:0.85rem;font-size:0.78rem;line-height:1.45">
                 <i class="fas fa-hourglass-half"></i> Pesanan belum masuk ke kasir. Selesaikan pembayaran sebelum <strong>{{ $order->paymentDeadline()->format('H:i') }} WIB</strong>, jika tidak pesanan dibatalkan otomatis.

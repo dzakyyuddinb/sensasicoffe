@@ -192,11 +192,39 @@
 
 @section('content')
 <div class="payment-page">
+    @if(($stepTotal ?? 1) > 1)
+        <div class="payment-card" style="padding:0.85rem 1rem;text-align:left;background:#7A1404;border:1.5px solid #FFE3DD">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px">
+                <span style="font-weight:800;font-size:0.82rem;color:#FFFFFF">
+                    <i class="fas fa-layer-group" style="color:#FFE3DD"></i>
+                    Pembayaran {{ $stepCurrent }} dari {{ $stepTotal }} &bull; {{ $order->order_type === 'drink' ? 'Minuman' : 'Makanan' }}
+                </span>
+                <span style="background:#FACC15;color:#1C1917;font-size:0.65rem;font-weight:800;padding:2px 8px;border-radius:50px">
+                    {{ $stepCurrent }}/{{ $stepTotal }}
+                </span>
+            </div>
+            @if(!empty($completedSiblings) && $completedSiblings->isNotEmpty())
+                @foreach($completedSiblings as $sib)
+                    <div style="font-size:0.74rem;color:#86EFAC;font-weight:700;margin-bottom:3px">
+                        <i class="fas fa-check-circle"></i>
+                        Pesanan {{ $sib->order_type === 'drink' ? 'Minuman' : 'Makanan' }} ({{ $sib->order_code }}) sudah dikirim ke kasir.
+                    </div>
+                @endforeach
+            @endif
+            @if(!empty($nextUnpaidOrder))
+                @php $nextLabel = $nextUnpaidOrder->order_type === 'drink' ? 'Minuman' : 'Makanan'; @endphp
+                <div style="font-size:0.74rem;color:#FFE3DD;line-height:1.4">
+                    Setelah klik <strong>Saya Sudah Bayar</strong>, Anda otomatis diarahkan ke pembayaran QRIS <strong>{{ $nextLabel }}</strong> ({{ $nextUnpaidOrder->formatted_total }}).
+                </div>
+            @endif
+        </div>
+    @endif
+
     <div class="payment-card">
         <div style="font-size:2.2rem;color:var(--primary-light);margin-bottom:0.35rem"><i class="fas fa-qrcode"></i></div>
         <h1 class="payment-title">Pembayaran QRIS</h1>
         <p class="payment-subtitle">
-            GoPay Merchant &bull; Divisi <strong>{{ $order->order_type === 'drink' ? 'Minuman' : 'Makanan' }}</strong>
+            Divisi <strong>{{ $order->order_type === 'drink' ? 'Minuman' : 'Makanan' }}</strong>
         </p>
 
         <div class="order-code">
@@ -223,7 +251,7 @@
         @if($qris)
             <div class="qris-frame">
                 <div class="qris-merchant-name">{{ $qris['name'] }}</div>
-                <div class="qris-merchant-sub">QRIS GoPay Merchant &bull; {{ $qris['label'] }}</div>
+                <div class="qris-merchant-sub">QRIS &bull; {{ $qris['label'] }}</div>
                 <img src="{{ $qris['url'] }}" alt="QRIS {{ $qris['name'] }}" class="qris-image">
                 <a href="{{ $qris['url'] }}" download="QRIS-{{ \Illuminate\Support\Str::slug($qris['name']) }}.png" class="qris-download-btn">
                     <i class="fas fa-download"></i> Unduh Gambar QRIS
@@ -239,7 +267,7 @@
         <div class="steps-guide">
             <strong style="color:#FFFFFF"><i class="fas fa-list-ol"></i> Cara Pembayaran:</strong>
             <ol>
-                <li>Scan atau unduh gambar QRIS di atas via GoPay, OVO, DANA, ShopeePay, atau m-banking.</li>
+                <li>Scan atau unduh gambar QRIS di atas menggunakan aplikasi e-wallet atau m-banking.</li>
                 <li>Masukkan nominal persis <strong style="color:#FFFFFF">{{ $order->formatted_total }}</strong> lalu selesaikan pembayaran.</li>
                 <li>Tekan tombol <strong style="color:#FFFFFF">Saya Sudah Bayar</strong> di bawah agar pesanan segera diproses kasir.</li>
             </ol>
@@ -251,7 +279,6 @@
             <div class="proof-box">
                 <label class="proof-label" for="payment-proof-input">
                     <span><i class="fas fa-receipt"></i> Upload Bukti Pembayaran</span>
-                    <span style="font-size:0.68rem;color:var(--text-muted);font-weight:600">Opsional</span>
                 </label>
                 <input type="file" name="payment_proof" id="payment-proof-input" class="proof-input" accept="image/*">
                 <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">
@@ -264,10 +291,26 @@
                      style="display:none;width:100%;max-height:180px;object-fit:contain;border-radius:8px;margin-top:8px;background:#fff">
             </div>
 
+            @php
+                $nextLabelBtn = !empty($nextUnpaidOrder)
+                    ? ($nextUnpaidOrder->order_type === 'drink' ? 'Minuman' : 'Makanan')
+                    : null;
+            @endphp
             <button type="submit" class="confirm-pay-btn" id="confirm-pay-btn">
                 <i class="fas fa-check-circle"></i>
-                <span id="confirm-pay-text">Saya Sudah Bayar</span>
+                <span id="confirm-pay-text">
+                    {{ $nextLabelBtn ? "Saya Sudah Bayar & Lanjut Bayar {$nextLabelBtn}" : 'Saya Sudah Bayar' }}
+                </span>
             </button>
+
+            @if(!empty($nextUnpaidOrder))
+                <div style="margin-top:0.7rem;text-align:center">
+                    <a href="{{ route('customer.payment.page', $nextUnpaidOrder->order_code) }}"
+                       style="font-size:0.75rem;color:#FFE3DD;text-decoration:underline;font-weight:600">
+                        Atau bayar pesanan {{ $nextLabelBtn }} ({{ $nextUnpaidOrder->formatted_total }}) terlebih dahulu &rarr;
+                    </a>
+                </div>
+            @endif
         </form>
     </div>
 

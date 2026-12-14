@@ -95,7 +95,7 @@ class DashboardController extends Controller
                     'customer_name' => $order->customer_name,
                     'table_number'  => $order->table_number,
                     'total'         => $order->formatted_total,
-                    'payment'       => $order->isPaid() ? 'Lunas' : ($order->payment_method === 'qris' ? 'QRIS (cek GoPay Merchant)' : 'Bayar di kasir'),
+                    'payment'       => $order->isPaid() ? 'Lunas' : ($order->payment_method === 'qris' ? 'QRIS (Menunggu Verifikasi)' : 'Bayar di kasir'),
                     'items_count'   => $order->items->count(),
                     'created_at'    => $order->queued_at->diffForHumans(),
                     'url'           => route('admin.orders.show', $order),

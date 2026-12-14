@@ -63,7 +63,7 @@ class SettingController extends Controller
             Setting::set("qris_{$type}_image", $storedPath);
         }
 
-        return back()->with('success', "QRIS GoPay Merchant {$label} berhasil disimpan.");
+        return back()->with('success', "QRIS {$label} berhasil disimpan.");
     }
 
     public function update(Request $request)

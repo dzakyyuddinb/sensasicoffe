@@ -91,6 +91,11 @@ class CheckoutController extends Controller
                 $groups[$menu->category->type][] = $item;
             }
 
+            // Urutkan agar Makanan diproses lebih dulu, lalu Minuman
+            if (isset($groups['food'], $groups['drink'])) {
+                $groups = ['food' => $groups['food'], 'drink' => $groups['drink']];
+            }
+
             $isCash = $validated['payment_method'] === 'cash';
 
             $orders = [];
@@ -162,9 +167,18 @@ class CheckoutController extends Controller
                 return redirect()->route('customer.order.success', $first->order_code);
             }
 
-            // QRIS Statis GoPay Merchant: arahkan ke halaman QRIS divisi terkait
+            // QRIS: arahkan ke halaman QRIS divisi pertama; simpan batch agar otomatis lanjut ke pembayaran kedua
             if ($split) {
-                session()->flash('success', 'Pesanan dipisah menjadi makanan & minuman karena QRIS GoPay Merchant berbeda. Selesaikan pembayaran pertama, lalu bayar yang kedua dari menu Pesanan. Batas bayar ' . Order::PAYMENT_TIMEOUT_MINUTES . ' menit.');
+                $batchCodes = collect($orders)->pluck('order_code')->values()->all();
+                session([
+                    'pending_payment_codes' => $batchCodes,
+                    'last_checkout_batch'   => $batchCodes,
+                ]);
+                $firstLabel = $first->order_type === 'drink' ? 'Minuman' : 'Makanan';
+                $secondLabel = $orders[1]->order_type === 'drink' ? 'Minuman' : 'Makanan';
+                session()->flash('success', "Pesanan dipisah menjadi 2 tagihan QRIS ({$firstLabel} & {$secondLabel}). Selesaikan {$firstLabel} dulu, setelah itu langsung diarahkan ke pembayaran {$secondLabel}.");
+            } else {
+                session()->forget(['pending_payment_codes', 'last_checkout_batch']);
             }
 
             // [MIDTRANS - DINONAKTIFKAN SEMENTARA, BUKA KOMENTAR JIKA DIPAKAI LAGI]
@@ -214,6 +228,8 @@ class CheckoutController extends Controller
             return redirect()->route('customer.orders.show', $orderCode);
         }
 
-        return view('customer.order-success', compact('order'));
+        $splitContext = PaymentController::resolveSplitContext($order);
+
+        return view('customer.order-success', array_merge(['order' => $order], $splitContext));
     }
 }

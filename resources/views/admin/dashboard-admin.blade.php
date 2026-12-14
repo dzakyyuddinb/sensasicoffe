@@ -56,7 +56,7 @@
     <a href="{{ route('admin.settings') }}" class="card" style="margin-bottom:0;padding:0.75rem 0.85rem;text-decoration:none;color:inherit;display:flex;align-items:center;gap:8px">
         <i class="fas fa-qrcode" style="font-size:1.1rem;color:var(--primary-light)"></i>
         <div>
-            <div style="font-weight:700;font-size:0.82rem">{{ auth()->user()->isSuperAdmin() ? 'QRIS & PPN' : 'QRIS GoPay' }}</div>
+            <div style="font-weight:700;font-size:0.82rem">{{ auth()->user()->isSuperAdmin() ? 'QRIS & PPN' : 'QRIS' }}</div>
             @php
                 $qrisReady = auth()->user()->isSuperAdmin()
                     ? (\App\Models\Setting::hasQris('food') && \App\Models\Setting::hasQris('drink'))

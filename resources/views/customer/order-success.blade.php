@@ -150,7 +150,7 @@
             @if($order->isPaid())
                 Pembayaran lunas. Pesanan Anda sedang diproses oleh kasir.
             @elseif($order->payment_method === 'qris')
-                Konfirmasi pembayaran QRIS terkirim! Kasir sedang memverifikasi dana di GoPay Merchant.
+                Konfirmasi pembayaran QRIS terkirim! Kasir sedang memverifikasi pembayaran QRIS Anda.
             @else
                 Pesanan masuk ke kasir. Tunjukkan kode atau QR di bawah saat membayar tunai.
             @endif
@@ -246,6 +246,41 @@
                 <div class="status-label">Dihidangkan</div>
             </div>
         </div>
+
+        @if(!empty($nextUnpaidOrder))
+            @php $nextLabel = $nextUnpaidOrder->order_type === 'drink' ? 'Minuman' : 'Makanan'; @endphp
+            <div class="order-card" style="background:#7A1404;border:2px solid #86EFAC;text-align:center">
+                <div style="font-size:0.78rem;font-weight:800;color:#86EFAC;margin-bottom:4px">
+                    <i class="fas fa-qrcode"></i> 1 PEMBAYARAN LAGI BELUM SELESAI
+                </div>
+                <div style="font-size:0.86rem;color:#FFFFFF;font-weight:700;margin-bottom:4px">
+                    Pesanan {{ $nextLabel }} &bull; {{ $nextUnpaidOrder->formatted_total }}
+                </div>
+                <div style="font-size:0.74rem;color:#FFE3DD;margin-bottom:10px">
+                    Kode: <strong>{{ $nextUnpaidOrder->order_code }}</strong>
+                </div>
+                <a href="{{ route('customer.payment.page', $nextUnpaidOrder->order_code) }}" class="btn"
+                   style="width:100%;padding:12px;background:#15803D;color:#FFFFFF;border:1.5px solid #86EFAC;font-weight:800">
+                    <i class="fas fa-qrcode"></i> Lanjut Bayar QRIS {{ $nextLabel }} <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        @elseif(!empty($completedSiblings) && $completedSiblings->isNotEmpty())
+            <div class="order-card" style="padding:0.95rem 1rem">
+                <div style="font-size:0.74rem;font-weight:800;color:var(--text-muted);margin-bottom:6px">
+                    <i class="fas fa-layer-group"></i> PESANAN PASANGAN ANDA
+                </div>
+                @foreach($completedSiblings as $sib)
+                    <a href="{{ route('customer.orders.show', $sib->order_code) }}"
+                       style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--bg-card2);border:1px solid rgba(255,227,221,0.25);border-radius:10px;text-decoration:none;color:#FFFFFF;font-size:0.8rem">
+                        <span>
+                            <strong>{{ $sib->order_type === 'drink' ? 'Minuman' : 'Makanan' }}</strong>
+                            &bull; {{ $sib->order_code }}
+                        </span>
+                        <span style="font-weight:800;color:var(--primary-light)">{{ $sib->formatted_total }} <i class="fas fa-chevron-right" style="font-size:0.65rem"></i></span>
+                    </a>
+                @endforeach
+            </div>
+        @endif
 
         <div class="action-buttons">
             <a href="{{ route('customer.orders.show', $order->order_code) }}" class="btn btn-primary"

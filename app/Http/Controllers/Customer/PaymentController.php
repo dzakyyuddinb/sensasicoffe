@@ -17,7 +17,48 @@ use Illuminate\Http\Request;
 class PaymentController extends Controller
 {
     /**
-     * Halaman Pembayaran QRIS Statis GoPay Merchant (per divisi makanan / minuman).
+     * Ambil konteks pembayaran berantai saat customer memesan Makanan + Minuman sekaligus via QRIS.
+     */
+    public static function resolveSplitContext(Order $currentOrder): array
+    {
+        $batchCodes = session('pending_payment_codes', []);
+        if (!in_array($currentOrder->order_code, $batchCodes, true)) {
+            $batchCodes = session('last_checkout_batch', []);
+            if (!in_array($currentOrder->order_code, $batchCodes, true)) {
+                $batchCodes = [];
+            }
+        }
+
+        $batchOrders = !empty($batchCodes)
+            ? Order::whereIn('order_code', $batchCodes)
+                ->get()
+                ->sortBy(fn($o) => array_search($o->order_code, $batchCodes, true))
+                ->values()
+            : collect();
+
+        $nextUnpaidOrder = $batchOrders->first(
+            fn($o) => $o->order_code !== $currentOrder->order_code && $o->isAwaitingPayment()
+        );
+
+        $completedSiblings = $batchOrders->filter(
+            fn($o) => $o->order_code !== $currentOrder->order_code && ($o->isQueued() || $o->isPaid())
+        )->values();
+
+        $stepTotal = $batchOrders->count();
+        $idx = $batchOrders->search(fn($o) => $o->order_code === $currentOrder->order_code);
+        $stepCurrent = $idx !== false ? ($idx + 1) : 1;
+
+        return [
+            'nextUnpaidOrder'   => $nextUnpaidOrder,
+            'batchOrders'       => $batchOrders,
+            'completedSiblings' => $completedSiblings,
+            'stepCurrent'       => $stepCurrent,
+            'stepTotal'         => $stepTotal,
+        ];
+    }
+
+    /**
+     * Halaman Pembayaran QRIS (per divisi makanan / minuman).
      */
     public function page(string $orderCode)
     {
@@ -41,19 +82,27 @@ class PaymentController extends Controller
                 ->with('error', 'Waktu pembayaran habis dan pesanan dibatalkan. Silakan pesan kembali.');
         }
 
-        // Jika pelanggan sudah menekan "Saya Sudah Bayar", arahkan ke halaman status / menunggu verifikasi kasir
+        // Jika pelanggan sudah menekan "Saya Sudah Bayar", arahkan ke pembayaran berikutnya (jika ada) atau halaman sukses
         if ($order->isQueued()) {
+            $ctx = self::resolveSplitContext($order);
+            if ($ctx['nextUnpaidOrder']) {
+                return redirect()->route('customer.payment.page', $ctx['nextUnpaidOrder']->order_code);
+            }
             return redirect()->route('customer.order.success', $orderCode);
         }
 
         $qris = Setting::qris($order->order_type ?? 'food');
+        $splitContext = self::resolveSplitContext($order);
 
-        return view('customer.payment', compact('order', 'qris'));
+        return view('customer.payment', array_merge([
+            'order' => $order,
+            'qris'  => $qris,
+        ], $splitContext));
     }
 
     /**
      * Pelanggan menekan "Saya Sudah Bayar" (+ opsional unggah bukti transfer QRIS).
-     * Pesanan masuk ke antrean kasir divisi terkait untuk diverifikasi di GoPay Merchant.
+     * Jika masih ada pesanan pasangan (mis. Minuman setelah Makanan), langsung arahkan ke halaman pembayarannya.
      */
     public function confirmStaticPayment(Request $request, string $orderCode)
     {
@@ -86,8 +135,21 @@ class PaymentController extends Controller
             app(FcmService::class)->notifyNewOrder($order->fresh());
         }
 
+        // Cek apakah ada tagihan QRIS pasangan dari checkout yang sama (mis. setelah bayar Makanan -> langsung bayar Minuman)
+        $ctx = self::resolveSplitContext($order);
+        if ($ctx['nextUnpaidOrder']) {
+            $doneLabel = $order->order_type === 'drink' ? 'Minuman' : 'Makanan';
+            $nextOrder = $ctx['nextUnpaidOrder'];
+            $nextLabel = $nextOrder->order_type === 'drink' ? 'Minuman' : 'Makanan';
+
+            return redirect()->route('customer.payment.page', $nextOrder->order_code)
+                ->with('success', "Pembayaran {$doneLabel} terkirim ke kasir! Sekarang lanjutkan pembayaran QRIS untuk {$nextLabel}.");
+        }
+
+        session()->forget('pending_payment_codes');
+
         return redirect()->route('customer.order.success', $orderCode)
-            ->with('success', 'Konfirmasi pembayaran dikirim! Kasir sedang memverifikasi dana di GoPay Merchant.');
+            ->with('success', 'Konfirmasi pembayaran dikirim! Kasir sedang memverifikasi pembayaran QRIS Anda.');
     }
 
     /**

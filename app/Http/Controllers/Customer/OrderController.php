@@ -53,7 +53,9 @@ class OrderController extends Controller
             session(['recent_orders' => $recentOrderCodes]);
         }
 
-        return view('customer.orders.show', compact('order'));
+        $splitContext = PaymentController::resolveSplitContext($order);
+
+        return view('customer.orders.show', array_merge(['order' => $order], $splitContext));
     }
 
     public function statusApi(string $orderCode)

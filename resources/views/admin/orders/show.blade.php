@@ -209,7 +209,7 @@
 
         function confirmPaymentPaid() {
             const msg = @json($order->payment_method === 'qris'
-                ? 'Pastikan dana ' . $order->formatted_total . ' sudah masuk di aplikasi GoPay Merchant. Konfirmasi pembayaran QRIS lunas?'
+                ? 'Pastikan pembayaran QRIS ' . $order->formatted_total . ' sudah masuk. Konfirmasi pembayaran QRIS lunas?'
                 : 'Konfirmasi pembayaran tunai ' . $order->formatted_total . ' sudah diterima?');
             if (!confirm(msg)) return;
             document.getElementById('cash-form').submit();

@@ -246,7 +246,9 @@ class CafeOrderTest extends TestCase
         $this->get('/checkout')->assertOk();
 
         $this->post('/checkout', [
-            'customer_name' => 'Budi', 'table_number' => '5', 'payment_method' => 'cash',
+            'customer_name' => 'Budi',
+            'table_number' => '5',
+            'payment_method' => 'cash',
         ])->assertRedirect(route('customer.orders.index'));
 
         $this->assertSame(2, Order::count());
@@ -823,18 +825,18 @@ class CafeOrderTest extends TestCase
     {
         Storage::fake('public');
 
-        // 1. Admin mengunggah QRIS GoPay Merchant untuk Makanan
+        // 1. Admin mengunggah QRIS untuk Makanan
         $qrisFile = $this->fakePng('qris-food.png');
         $this->actingAs($this->admin, 'web')
             ->put(route('admin.settings.qris'), [
                 'type' => 'food',
-                'merchant_name' => 'GoPay Sensasi Makanan',
+                'merchant_name' => 'QRIS Sensasi Makanan',
                 'qris_image' => $qrisFile,
             ])->assertRedirect();
 
         $qrisFood = Setting::qris('food');
         $this->assertNotNull($qrisFood);
-        $this->assertSame('GoPay Sensasi Makanan', $qrisFood['name']);
+        $this->assertSame('QRIS Sensasi Makanan', $qrisFood['name']);
         Storage::disk('public')->assertExists($qrisFood['path']);
         $this->get($qrisFood['url'])->assertOk();
 
@@ -851,12 +853,14 @@ class CafeOrderTest extends TestCase
         $this->assertFalse($order->isPaid());
         $this->assertNull($order->queued_at);
 
-        // Halaman pembayaran menampilkan QRIS GoPay Merchant & tombol Saya Sudah Bayar
+        // Halaman pembayaran menampilkan QRIS & tombol Saya Sudah Bayar tanpa tulisan GoPay Merchant / Opsional
         $this->get(route('customer.payment.page', $order->order_code))
             ->assertOk()
-            ->assertSee('GoPay Sensasi Makanan')
+            ->assertSee('QRIS Sensasi Makanan')
             ->assertSee($qrisFood['url'], false)
-            ->assertSee('Saya Sudah Bayar');
+            ->assertSee('Saya Sudah Bayar')
+            ->assertDontSee('GoPay Merchant')
+            ->assertDontSee('Opsional');
 
         // Belum masuk antrean kasir sebelum customer klik Saya Sudah Bayar
         $this->actingAs($this->kasir, 'web')
@@ -865,7 +869,7 @@ class CafeOrderTest extends TestCase
             ->assertDontSee($order->order_code);
 
         // 3. Customer unggah bukti (opsional) & klik "Saya Sudah Bayar"
-        $proofFile = $this->fakePng('bukti-gopay.png');
+        $proofFile = $this->fakePng('bukti-qris.png');
         $this->post(route('customer.payment.confirm', $order->order_code), [
             'payment_proof' => $proofFile,
         ])->assertRedirect(route('customer.order.success', $order->order_code));
@@ -1120,5 +1124,111 @@ class CafeOrderTest extends TestCase
         $this->actingAs($adminDrink->fresh(), 'web')
             ->get(route('admin.menus.edit', $this->foodMenu))
             ->assertStatus(403);
+    }
+
+    public function test_admin_can_delete_menu_even_after_ordered_and_qris_works_without_proof(): void
+    {
+        // Customer pesan menu lalu bayar QRIS TANPA mengunggah bukti pembayaran (tetap opsional)
+        $this->post('/cart/add', ['menu_id' => $this->foodMenu->id, 'quantity' => 1])->assertOk();
+        $this->get('/checkout')->assertOk()->assertDontSee('GoPay Merchant');
+
+        $this->post('/checkout', [
+            'customer_name' => 'Dodi',
+            'table_number' => '3',
+            'payment_method' => 'qris',
+        ]);
+        $order = Order::where('customer_name', 'Dodi')->firstOrFail();
+
+        // Konfirmasi QRIS tanpa file payment_proof harus berhasil
+        $this->post(route('customer.payment.confirm', $order->order_code))
+            ->assertRedirect(route('customer.order.success', $order->order_code));
+        $this->assertNotNull($order->fresh()->queued_at);
+        $this->assertNull($order->fresh()->payment_proof);
+
+        // Tidak ada teks GoPay Merchant di halaman sukses customer, pengaturan admin, maupun detail pesanan kasir
+        $this->get(route('customer.order.success', $order->order_code))
+            ->assertOk()
+            ->assertDontSee('GoPay Merchant');
+        $this->actingAs($this->admin, 'web')
+            ->get(route('admin.settings'))
+            ->assertOk()
+            ->assertDontSee('GoPay Merchant');
+        $this->actingAs($this->kasir, 'web')
+            ->get(route('admin.orders.show', $order))
+            ->assertOk()
+            ->assertDontSee('GoPay Merchant');
+
+        // Admin menghapus menu yang SUDAH pernah dipesan di order_items -> harus berhasil tanpa error FK
+        $deletedMenuId = $this->foodMenu->id;
+        $this->actingAs($this->admin, 'web')
+            ->delete(route('admin.menus.destroy', $this->foodMenu))
+            ->assertRedirect();
+
+        $this->assertNull(Menu::find($deletedMenuId));
+        $item = $order->fresh()->items()->first();
+        $this->assertNotNull($item);
+        $this->assertNull($item->menu_id);
+        $this->assertSame('Nasi Goreng Spesial', $item->menu_name);
+
+        // Pesanan lama tetap bisa dibuka dan dibatalkan tanpa error walau menu sudah dihapus
+        $this->actingAs($this->kasir, 'web')
+            ->get(route('admin.orders.show', $order))
+            ->assertOk()
+            ->assertSee('Nasi Goreng Spesial');
+        $order->update(['status' => 'cancelled']);
+        $this->assertSame('cancelled', $order->fresh()->status);
+    }
+
+    public function test_split_qris_checkout_automatically_chains_food_to_drink_payment(): void
+    {
+        // Customer pesan Makanan + Minuman sekaligus lalu checkout QRIS
+        $this->post('/cart/add', ['menu_id' => $this->drinkMenu->id, 'quantity' => 1])->assertOk();
+        $this->post('/cart/add', ['menu_id' => $this->foodMenu->id, 'quantity' => 1])->assertOk();
+
+        $checkout = $this->post('/checkout', [
+            'customer_name' => 'Nadia',
+            'table_number' => '8',
+            'payment_method' => 'qris',
+        ]);
+
+        $foodOrder = Order::where('customer_name', 'Nadia')->where('order_type', 'food')->firstOrFail();
+        $drinkOrder = Order::where('customer_name', 'Nadia')->where('order_type', 'drink')->firstOrFail();
+
+        // Langkah 1: otomatis mulai dari pembayaran Makanan
+        $checkout->assertRedirect(route('customer.payment.page', $foodOrder->order_code));
+
+        $this->get(route('customer.payment.page', $foodOrder->order_code))
+            ->assertOk()
+            ->assertSee('Pembayaran 1 dari 2')
+            ->assertSee('Saya Sudah Bayar &amp; Lanjut Bayar Minuman', false);
+
+        // Jika customer buka detail pesanan Makanan sebelum bayar Minuman -> ada tombol langsung bayar Minuman
+        $this->get(route('customer.orders.show', $foodOrder->order_code))
+            ->assertOk()
+            ->assertSee('Lanjut Bayar QRIS Minuman')
+            ->assertSee(route('customer.payment.page', $drinkOrder->order_code), false);
+
+        // Customer klik "Saya Sudah Bayar" pada Makanan -> langsung diarahkan ke pembayaran Minuman!
+        $this->post(route('customer.payment.confirm', $foodOrder->order_code))
+            ->assertRedirect(route('customer.payment.page', $drinkOrder->order_code));
+        $this->assertNotNull($foodOrder->fresh()->queued_at);
+        $this->assertNull($drinkOrder->fresh()->queued_at);
+
+        // Langkah 2: halaman pembayaran Minuman menampilkan progres 2 dari 2 & info Makanan sudah terkirim
+        $this->get(route('customer.payment.page', $drinkOrder->order_code))
+            ->assertOk()
+            ->assertSee('Pembayaran 2 dari 2')
+            ->assertSee($foodOrder->order_code)
+            ->assertSee('Saya Sudah Bayar');
+
+        // Customer klik "Saya Sudah Bayar" pada Minuman -> selesai, masuk halaman sukses + link pesanan Makanan
+        $this->post(route('customer.payment.confirm', $drinkOrder->order_code))
+            ->assertRedirect(route('customer.order.success', $drinkOrder->order_code));
+        $this->assertNotNull($drinkOrder->fresh()->queued_at);
+
+        $this->get(route('customer.order.success', $drinkOrder->order_code))
+            ->assertOk()
+            ->assertSee('PESANAN PASANGAN ANDA')
+            ->assertSee($foodOrder->order_code);
     }
 }
